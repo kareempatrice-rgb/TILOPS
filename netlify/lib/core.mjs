@@ -187,7 +187,7 @@ function invoiceFromBooking(db, user, b) {
   if (!autoLinkOn(db) || b.invoiceId || !['Booked', 'Done'].includes(b.status)) return null;
   const t = svgDay(), line = Object.assign(bookingLine(db, b), { bookingId: b.id });
   try {
-    const r = actions.saveInvoice(db, Object.assign({}, user, { name: user.name + ' (automatic)' }), { invoice: { client: Object.assign({ name: b.client }, b.phone ? { phone: b.phone } : {}), issueDate: b.date > t ? b.date : t, lines: [line], fromBooking: true, internalNotes: b.notes || '' } });
+    const r = actions.saveInvoice(db, Object.assign({}, user, { name: user.name + ' (automatic)' }), { invoice: { client: Object.assign({ name: b.client }, b.phone ? { phone: b.phone } : {}, b.email ? { email: b.email } : {}), issueDate: b.date > t ? b.date : t, lines: [line], fromBooking: true, internalNotes: b.notes || '' } });
     b.invoiceId = r.id; if (b.status === 'Done') b.status = 'Invoiced'; b.invoiceProblem = ''; inboxClose(db, 'inv:' + b.id, 'Invoiced automatically');
     return r;
   } catch (e) {
@@ -238,6 +238,9 @@ export function liveInbox(db) {
       const l = bookingLine(db, b);
       it.title = (b.invoiceProblem ? 'Invoice needs details: ' : 'Invoice ready: ') + (b.client || 'customer');
       it.lines = [['Job', shortDate(l.date) + ' · ' + (l.route || '') + (l.load ? ' · ' + l.load : '')], ['Truck and driver', (l.truck || '') + (driverLabel(db, l.driverId) ? ' · ' + driverLabel(db, l.driverId) : '')], ['Price', money(lineTotal(l))], ['Driver fee (private)', money(l.costs.driver)]];
+    } else if (it.kind === 'website') {
+      const b = db.bookings.find(z => z.id === it.bookingId);
+      if (!b || b.status !== 'Tentative') return null;
     } else if (it.kind === 'collect') {
       const inv = db.invoices.find(i => i.id === it.invoiceId);
       if (!inv || inv.void || calcBalance(inv) <= 0.009) return null;
@@ -247,6 +250,42 @@ export function liveInbox(db) {
     }
     return it;
   }).filter(Boolean);
+}
+/** A booking request from the public website (tranislandlogistics.com). It lands as a Tentative booking
+ *  with an Inbox item; nothing is invoiced until someone in the office confirms the job. */
+const WEB_ISLANDS = [['Bequia'], ['Mustique'], ['Canouan'], ['Mayreau'], ['Union Island', 'Union'], ['Palm Island', 'Palm'], ['PSV', 'Petit St Vincent', 'Petit Saint Vincent']];
+function webIsland(text) {
+  const t = ' ' + String(text || '').toLowerCase() + ' ';
+  const hit = WEB_ISLANDS.find(names => names.some(n => new RegExp('[^a-z]' + n.toLowerCase().replace(/ /g, '\\s+') + '[^a-z]').test(t)));
+  return hit ? hit[0] : '';
+}
+export function webBooking(db, input) {
+  const f = input || {};
+  const first = str(f.firstName, 50), last = str(f.lastName, 50), phone = str(f.phone, 40), email = str(f.email, 120);
+  const pickup = str(f.pickup, 120), delivery = str(f.delivery, 120), size = str(f.cargoSize, 80), desc = str(f.cargoDescription, 800);
+  const waste = /waste|garbage/i.test(String(f.service || ''));
+  if (!first || !phone || !pickup || !delivery || !desc) throw new AppError('Please fill in your name, phone, pickup, delivery and cargo description.');
+  if (!/\d{5,}/.test(phone.replace(/[^\d]/g, ''))) throw new AppError('Please enter a valid phone number.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Please enter a valid email address.');
+  const day = str(f.preferredDate, 10), t = svgDay();
+  if (!ISO.test(day) || day < addDays(t, -1) || day > addDays(t, 400)) throw new AppError('Please choose a preferred date from today onwards.');
+  const island = waste ? webIsland(pickup) : webIsland(delivery);
+  const route = island ? (waste ? island + ' \u2192 SVG' : 'SVG \u2192 ' + island) : '';
+  const ref = 'TIL-W' + String(Date.now()).slice(-5) + crypto.randomBytes(1).toString('hex').toUpperCase();
+  const name = (first + ' ' + last).trim();
+  const b = { id: newId('b'), status: 'Tentative', reportedBy: '', source: 'website', webRef: ref, email,
+    date: day, time: '', truck: 'DAF Truck 1', route, client: name, phone, load: size, title: waste ? 'Waste removal' : 'Building materials', sailing: '',
+    category: waste ? 'Waste/Garbage Removal' : 'Building Materials', price: 0, qty: 1, costs: COST_KEYS.reduce((o, k) => { o[k] = 0; return o; }, {}), driverId: '',
+    notes: ['Website booking ' + ref, 'Service: ' + (waste ? 'Waste removal (Grenadines to SVG)' : 'Building materials (SVG to Grenadines)'), 'Pickup: ' + pickup, 'Delivery: ' + delivery,
+      size ? 'Cargo size: ' + size : '', 'Cargo: ' + desc, email ? 'Email: ' + email : ''].filter(Boolean).join('\n') };
+  const sys = { id: 'website', name: 'Website', role: 'owner' };
+  stamp(b, sys, true);
+  db.bookings.push(b);
+  audit(db, sys, 'Booking request from the website: ' + name, day, { kind: 'booking', id: b.id });
+  inboxAdd(db, { kind: 'website', key: 'web:' + b.id, bookingId: b.id, phone, email, title: 'Website booking: ' + name,
+    sub: shortDate(day) + ' · ' + (waste ? 'Waste removal' : 'Building materials') + ' · ref ' + ref,
+    lines: [['Preferred date', shortDate(day)], ['Pickup', pickup], ['Delivery', delivery]].concat(size ? [['Cargo size', size]] : []).concat([['Cargo', desc], ['Phone', phone]]).concat(email ? [['Email', email]] : []) });
+  return { id: b.id, ref, name, day, waste };
 }
 function bookingLine(db, b) {
   const r = (db.settings.routeRates || []).find(x => x.route === b.route), costs = Object.assign({}, b.costs || {});
@@ -922,6 +961,11 @@ export const actions = {
         if (inv) actions.markSent(db, tag, { invoiceId: inv.id, via: 'Reminder prepared (' + (e.channel === 'email' ? 'Email' : 'WhatsApp') + ')' });
         note = 'Reminder ' + (e.channel === 'email' ? 'emailed' : 'sent by WhatsApp');
       }
+    }
+    if (it.kind === 'website' && decision !== 'approve') {
+      const b = db.bookings.find(x => x.id === it.bookingId);
+      if (b && b.status === 'Tentative') { b.status = 'Cancelled'; b.notes = (b.notes ? b.notes + '\n' : '') + user.name + ': declined the website request.'; stamp(b, user, false); }
+      note = 'Request declined';
     }
     it.status = decision === 'approve' ? 'approved' : 'dismissed'; it.doneAt = nowIso(); it.doneBy = user.name; it.note = note;
     if (decision !== 'approve') audit(db, user, 'Dismissed from the Inbox: ' + it.title, '', { kind: 'inbox' });

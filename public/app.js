@@ -3949,7 +3949,7 @@ function bookingRow(b) {
   var clash = bookingConflicts(b), off = bkActive(b) && unavailableOn(b.truck, b.date), canDone = b.status === 'Booked';
   var inv = b.invoiceId ? S.data.invoices.find(function (i) { return i.id === b.invoiceId; }) : null;
   return '<li' + (canDone ? ' class="srow"' : '') + '>' + (canDone ? '<div class="sw-acts"><button class="sw-pay" data-sw="done" data-id="' + b.id + '">' + icon('checkc', 'gi-sw') + 'Done</button></div>' : '') +
-    '<button class="row-btn bk-card" data-bk="' + b.id + '"><span class="t">' + esc(b.client || 'Customer') + '</span><span class="a"><span class="pill ' + cls + '">' + bkStatusLabel(b.status) + '</span></span>' +
+    '<button class="row-btn bk-card" data-bk="' + b.id + '"><span class="t">' + esc(b.client || 'Customer') + '</span><span class="a"><span class="pill ' + cls + '">' + (b.source === 'website' && b.status === 'Tentative' ? 'Website request' : bkStatusLabel(b.status)) + '</span></span>' +
     '<span class="m">' + (b.time ? esc(b.time) + ' · ' : '') + esc([b.route, b.load].filter(Boolean).join(' · ')) + (b.sailing ? ' · ' + icon('ferry', 'gi-inline') + esc(b.sailing) : '') + '</span>' +
     '<span class="m">' + (!isDriver() && b.price ? '<b>' + ec(b.price * (b.qty || 1)) + '</b>' : '') + '</span>' +
     '<span class="m">' + icon('truck', 'gi-inline') + esc(truckName(b.truck)) + (b.driverId && driverName(b.driverId) ? ' · ' + icon('user', 'gi-inline') + esc(driverName(b.driverId)) : ' · driver not set') + '</span>' +
@@ -4757,7 +4757,7 @@ function inboxItems() {
   }
   return S.demoInbox;
 }
-var INBOX_KIND = { invoice: ['receipt', 'Invoice'], collect: ['alarm', 'Collections'], transfer: ['wallet', 'Transfer'], receipt: ['camera', 'Receipt'] };
+var INBOX_KIND = { website: ['calendar', 'Website'], invoice: ['receipt', 'Invoice'], collect: ['alarm', 'Collections'], transfer: ['wallet', 'Transfer'], receipt: ['camera', 'Receipt'] };
 VIEWS.inbox = function () {
   var items = inboxItems(), live = items.filter(function (x) { return !x.done; }), done = items.filter(function (x) { return x.done; }), f = S.inboxF || 'all';
   var shown = live.filter(function (x) { return f === 'all' || x.kind === f; });
@@ -4777,7 +4777,8 @@ VIEWS.inbox = function () {
       (x.message ? '<label class="f" style="margin-top:8px"><span>Message (edit before sending)</span><textarea rows="5" data-imsg="' + x.id + '">' + esc(x.message) + '</textarea></label>' : '') +
       (x.kind === 'collect' && !window.PREVIEW && !x.email ? '<label class="f"><span>Customer email (to send by email)</span><input type="email" data-imail="' + x.id + '" placeholder="name@example.com"></label>' : '') +
       (x.needsRef ? '<label class="f" style="margin-top:8px"><span>Bank reference</span><input data-iref="' + x.id + '" placeholder="e.g. TRF 9921"></label>' : '');
-    var acts = x.kind === 'collect' ? '<button class="btn quiet" data-idis="' + x.id + '">Dismiss</button><button class="btn quiet" data-iwa="' + x.id + '">WhatsApp</button><button class="btn gold" data-iem="' + x.id + '">Email</button>'
+    var acts = x.kind === 'website' ? '<button class="btn quiet" data-idis="' + x.id + '">Decline</button><button class="btn quiet" data-iwr="' + x.id + '">WhatsApp</button><button class="btn gold" data-iwb="' + x.id + '">Open booking</button>'
+      : x.kind === 'collect' ? '<button class="btn quiet" data-idis="' + x.id + '">Dismiss</button><button class="btn quiet" data-iwa="' + x.id + '">WhatsApp</button><button class="btn gold" data-iem="' + x.id + '">Email</button>'
       : '<button class="btn quiet" data-idis="' + x.id + '">Dismiss</button>' + (x.kind === 'invoice' ? '<button class="btn quiet" data-iedit="' + x.id + '">Edit</button>' : '<span></span>') + '<button class="btn gold" data-iok="' + x.id + '">Approve</button>';
     return '<div class="card ibox ' + x.kind + '" data-ib="' + x.id + '"><div class="ibox-h"><span class="ibox-ic">' + icon(k[0], 'gi-inline') + '</span><div><div class="ibox-k">' + k[1] + '</div><div class="ibox-t">' + esc(x.title) + '</div><div class="small muted">' + esc(x.sub || '') + '</div></div></div>' + body + '<div class="btn-row ibox-a">' + acts + '</div></div>';
   }).join('');
@@ -4795,7 +4796,14 @@ VIEWS.inbox = function () {
     if (x.kind === 'receipt') qa('[data-ib="' + x.id + '"] [data-rf]').forEach(function (el) { edits[el.dataset.rf] = el.value; });
     if (x.kind === 'receipt' && !window.PREVIEW && !(num(edits.amount) > 0)) return toast('Enter the amount.', true);
     decide(x.id, 'approve', edits, { invoice: 'Invoice raised', transfer: 'Transfer recorded', receipt: 'Saved with the photo' }[x.kind] || 'Done'); }; });
-  qa('[data-idis]').forEach(function (b) { b.onclick = function () { decide(b.dataset.idis, 'dismiss', {}, 'Dismissed'); }; });
+  qa('[data-idis]').forEach(function (b) { b.onclick = function () { var x = get(b.dataset.idis);
+    if (x && x.kind === 'website') { if (window.PREVIEW || confirm('Decline this request? The tentative booking is cancelled. Let the customer know by WhatsApp or a call.')) decide(x.id, 'dismiss', {}, 'Request declined'); return; }
+    decide(b.dataset.idis, 'dismiss', {}, 'Dismissed'); }; });
+  qa('[data-iwb]').forEach(function (b) { b.onclick = function () { var x = get(b.dataset.iwb); if (window.PREVIEW) return toast('Opens the booking so you can set the truck, driver and price, then confirm it.'); var bk = (S.data.bookings || []).find(function (z) { return z.id === x.bookingId; }); if (!bk) return toast('That booking no longer exists.', true); bookingSheet(bk); }; });
+  qa('[data-iwr]').forEach(function (b) { b.onclick = function () { var x = get(b.dataset.iwr), ph = String(x.phone || '').replace(/[^\d]/g, ''), nm = String(x.title || '').replace(/^Website booking: /, '').split(' ')[0];
+    if (ph.length === 7) ph = '1784' + ph;
+    var msg = 'Hello ' + nm + ', thank you for your booking request with Trans Island Logistics. ';
+    if (!window.PREVIEW) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank'); else toast('Opens WhatsApp with ' + esc(nm)); }; });
   qa('[data-iwa]').forEach(function (b) { b.onclick = function () { var x = get(b.dataset.iwa), m = document.querySelector('[data-imsg="' + x.id + '"]'), msg = m ? m.value : x.message;
     var ph = String(x.phone || '').replace(/[^\d]/g, ''); if (!window.PREVIEW) window.open('https://wa.me/' + ph + '?text=' + encodeURIComponent(msg), '_blank');
     decide(x.id, 'approve', { channel: 'whatsapp' }, 'WhatsApp opened with the message'); }; });
