@@ -296,7 +296,7 @@ var ICONS = {
   bookings: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   fuel: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16M3 21h13M7 8h5"/><path d="M15 10h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V9l-3-3"/></svg>'
 };
-var TITLES = { messages: 'Messages', thread: 'Messages', cosadmin: 'Chief of Staff', inbox: 'Inbox', autopilot: 'Autopilot', cos: 'Chief of Staff', monthend: 'Month-End', opcosts: 'Operating Costs', vehicle: 'Vehicle', dashboard: 'Home', invoices: 'Invoices', invoice: 'Invoice', quote: 'Quote', log: 'Transaction Ledger', more: 'Manage', clients: 'Customers', client: 'Customer',
+var TITLES = { website: 'Website', messages: 'Messages', thread: 'Messages', cosadmin: 'Chief of Staff', inbox: 'Inbox', autopilot: 'Autopilot', cos: 'Chief of Staff', monthend: 'Month-End', opcosts: 'Operating Costs', vehicle: 'Vehicle', dashboard: 'Home', invoices: 'Invoices', invoice: 'Invoice', quote: 'Quote', log: 'Transaction Ledger', more: 'Manage', clients: 'Customers', client: 'Customer',
   insights: 'Insights', driverpay: 'Drivers & Pay', bookings: 'Bookings & Jobs', fuel: 'Fuel & Mileage', notify: 'Notifications', cashflow: 'Cash Flow Forecast', yearend: 'Financial Reports', passkeys: 'Face ID & Passkeys',
   reports: 'Reports', loads: 'Load Performance', monthly: 'Financial Overview', month: 'Month', routes: 'Route Performance', custreport: 'Customer Performance', trucks: 'Fleet Performance', capital: 'Partner Capital & Distributions', reminders: 'Maintenance & Compliance',
   startup: 'Capital & Investment', partners: 'Partner Split', exportx: 'Export to Excel', settings: 'Business Settings', users: 'Team & Permissions',
@@ -540,6 +540,8 @@ function forcePassword() {
 
 /* ---- line icons (replace emojis; colour comes from CSS) ---- */
 var GLYPHS = {
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9s1.3-6.4 3.9-9z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.2 1.2"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.2-1.2"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
   chat: '<path d="M4 5.5h16v10H9.5L5 19.5v-4H4z"/><path d="M8 9.5h8M8 12.5h5"/>',
   compass: '<path d="M12 2.5 L13.7 10.3 L21.5 12 L13.7 13.7 L12 21.5 L10.3 13.7 L2.5 12 L10.3 10.3 Z" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="var(--card, #fff)" stroke="none"/>',
@@ -2016,7 +2018,7 @@ VIEWS.more = function () {
       ['messages', 'chat', 'Messages' + (msgUnread() ? ' \u00b7 ' + msgUnread() + ' new' : ''), 'Team chat, direct messages and conversations on each job'],
       ['bookings', 'calendar', 'Bookings & Jobs', 'Upcoming trips and jobs reported by drivers'],
       ['fleet', 'truck', 'Fleet Management', 'Vehicles, servicing, fuel and mileage'],
-      ['driverpay', 'users', 'Drivers & Pay', 'Driver fees earned, payments and what is owed']] },
+      ['driverpay', 'users', 'Drivers & Pay', 'Driver fees earned, payments and what is owed']].concat(owner ? [['website', 'globe', 'Website', 'Fleet News, photos and reviews on tranislandlogistics.com']] : []) },
     { title: 'Business Administration', sub: 'Capital, settings, people and records', items: [
       ['startup', 'pie', 'Capital & Investment', 'Start-up spending and investment records']]
       .concat(owner ? [['monthend', 'lock', 'Month-End', 'Check and close each month; reopen one if a correction is needed']] : [])
@@ -2588,6 +2590,7 @@ VIEWS.client = function () {
   if (tab === 'overview') {
     h += '<div class="card"><h2>Contact Information</h2><p style="margin:0">' + esc([c.phone, c.email, c.address].filter(Boolean).join(' · ') || 'No contact details saved') + '</p>' + (c.notes ? '<p class="muted small">' + esc(c.notes) + '</p>' : '') +
       (ro ? '' : '<div class="btn-row"><button class="btn quiet" id="editC">Edit details</button><button class="btn gold" id="invC">New invoice</button></div><button class="btn link" id="quoteC">New quote for ' + esc(c.name.split(' ')[0]) + '</button>') + '</div>' +
+      (isAdmin() ? '<div class="card"><h2>Online Account</h2><p class="small muted" style="margin:0 0 10px">' + (c.portalKey ? 'A private link is set up. ' : '') + 'Send ' + esc(c.name.split(' ')[0]) + ' a private link to see their invoices, balance and bank details on the website, and download each invoice.</p><button class="btn quiet block" id="plC">' + icon('link', 'gi-inline') + ' ' + (c.portalKey ? 'Share account link' : 'Create account link') + '</button></div>' : '') +
       '<div class="card"><h2>Account Insights</h2><ul class="obs">' +
       '<li class="' + (x.band === 'Strong' ? 'pos' : x.band === 'Watch' ? 'warn' : 'neg') + '">' + icon('shield', 'gi-obs') + '<div><b>Payment health: ' + x.band + '</b><p>' + (x.why.length ? 'Because of ' + x.why.join(', ') + '.' : 'No overdue balances, and margin is healthy.') + '</p><span class="small muted">Based on overdue balances, on-time payment (' + (x.sample ? x.sample + ' recorded payments' : 'no recorded payments yet') + '), activity and contribution margin. This is an internal attention flag, not a credit score.</span></div></li>' +
       (x.avgDays != null ? '<li class="info">' + icon('calendar', 'gi-obs') + '<div><b>Pays in ' + Math.round(x.avgDays) + ' days on average</b><p>On time ' + pct(x.onTime) + ' of the time.</p><span class="small muted">From ' + x.sample + ' payments recorded in the app.</span></div></li>' : '<li class="info">' + icon('info', 'gi-obs') + '<div><b>Payment timing</b><p>Insufficient data: payment speed appears once payments are recorded in the app.</p></div></li>') +
@@ -2619,6 +2622,7 @@ VIEWS.client = function () {
   qa('[data-quote]').forEach(function (b) { b.onclick = function () { go('quote', b.dataset.quote); }; });
   qa('[data-bkgo]').forEach(function (b) { b.onclick = function () { go('bookings'); }; });
   if ($('editC')) $('editC').onclick = function () { clientEditor(c); };
+  if ($('plC')) $('plC').onclick = function () { portalLinkSheet(c); };
   if ($('invC')) $('invC').onclick = function () { invoiceEditor(null, c); };
   if ($('quoteC')) $('quoteC').onclick = function () { invoiceEditor(null, c, 'quote'); };
   if ($('stmtC')) $('stmtC').onclick = function () { pdfSheet('Statement for ' + c.name, function () { return statementPdf(c); }, c); };
@@ -4813,6 +4817,96 @@ VIEWS.inbox = function () {
   qa('[data-iedit]').forEach(function (b) { b.onclick = function () { var x = get(b.dataset.iedit); if (window.PREVIEW) return toast('Opens the job with Create invoice ready, so you can change anything first.'); var bk = (S.data.bookings || []).find(function (z) { return z.id === x.bookingId; }); if (!bk) return toast('That job no longer exists.', true); bookingSheet(bk); }; });
   qa('[data-rcimg]').forEach(function (img) { api('getFile', { id: img.dataset.rcimg }).then(function (r) { img.src = r.file.data; img.onclick = function () { photoViewer(r.file.data, 'Receipt'); }; }).catch(function () {}); });
 };
+/* ==================== website (content on tranislandlogistics.com) ==================== */
+var WEB_SITE = 'https://tranislandlogistics.com';
+var WEB_CATS = [['materials', 'Building Materials'], ['garbage', 'Waste Removal'], ['islands', 'The Islands']];
+var WEB_TABS = [['news', 'Fleet News'], ['gallery', 'Gallery'], ['reviews', 'Reviews']];
+function webPhotoSrc(it, el) {
+  if (it.photoId) { api('getFile', { id: it.photoId }).then(function (r) { el.src = r.file.data; }).catch(function () {}); return ''; }
+  return it.img || '';
+}
+VIEWS.website = function () {
+  var w = S.data.website;
+  if (!w) {
+    $('view').innerHTML = '<div class="card empty">Loading what is on the website…</div>';
+    if (!window.PREVIEW) api('webInit', {}).then(function () { render(); }).catch(function () {});
+    return;
+  }
+  var tab = S.webTab || 'news', list = w[tab] || [];
+  var h = '<div class="card"><h2 style="margin-top:0">Website</h2><p class="small muted" style="margin:0">What you change here shows on <b>tranislandlogistics.com</b> within a minute. Hidden items stay saved but are not shown.</p>' +
+    '<div class="btn-row" style="margin-top:10px"><a class="btn quiet" href="' + WEB_SITE + '" target="_blank" rel="noopener">' + icon('globe', 'gi-inline') + ' Open the website</a><span></span></div>' +
+    '<div class="ins-chips tabs-row" style="margin-top:12px">' + WEB_TABS.map(function (t) { return '<button class="chip" data-wt="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + ' · ' + ((w[t[0]] || []).filter(function (x) { return !x.hidden; }).length) + '</button>'; }).join('') + '</div></div>';
+  if (tab === 'reviews') h += '<div class="card"><div class="cols"><label class="f"><span>Star rating shown</span><input id="wRate" inputmode="decimal" value="' + esc(w.rating || '5.0') + '"></label><div style="align-self:end"><button class="btn quiet block" id="wRateGo">Save rating</button></div></div></div>';
+  h += '<button class="btn gold block" id="wAdd">' + { news: 'Add a news item', gallery: 'Add a photo', reviews: 'Add a review' }[tab] + '</button>';
+  h += '<div class="card flush"><ul class="list web-list">' + (list.length ? list.map(function (it, k) {
+    var t = tab === 'news' ? it.title : tab === 'gallery' ? (it.cap || 'Photo') : it.name;
+    var m = tab === 'news' ? [it.date, it.kind, it.featured ? 'Featured' : ''].filter(Boolean).join(' · ') : tab === 'gallery' ? [(WEB_CATS.find(function (c) { return c[0] === it.cat; }) || [0, ''])[1], it.home ? 'On the home page' : ''].filter(Boolean).join(' · ') : '★'.repeat(it.stars || 5) + ' · ' + String(it.text || '').slice(0, 60) + (String(it.text || '').length > 60 ? '…' : '');
+    var hasImg = tab !== 'reviews' && (it.photoId || it.img);
+    return '<li class="web-row' + (it.hidden ? ' web-hidden' : '') + '">' + (hasImg ? '<img class="web-thumb" data-wimg="' + k + '" alt="">' : '<span class="web-thumb web-noimg">' + icon(tab === 'reviews' ? 'chat' : 'file', 'gi-inline') + '</span>') +
+      '<button class="web-main" data-wedit="' + it.id + '"><b>' + esc(t) + '</b><span class="small muted">' + (it.hidden ? 'Hidden · ' : '') + esc(m) + '</span></button>' +
+      '<span class="web-mv"><button data-wmv="' + it.id + '" data-d="-1" aria-label="Move up"' + (k ? '' : ' disabled') + '>▲</button><button data-wmv="' + it.id + '" data-d="1" aria-label="Move down"' + (k < list.length - 1 ? '' : ' disabled') + '>▼</button></span></li>';
+  }).join('') : '<li class="empty">Nothing here yet.</li>') + '</ul></div>';
+  h += '<p class="small muted" style="margin:10px 4px">' + { news: 'The newest item goes first. Mark one as Featured to show it large with its photo.', gallery: 'Tick "Show on the home page" for up to three photos; the rest are on the Gallery page.', reviews: 'Copy reviews from Google as customers leave them, so the website stays honest.' }[tab] + '</p>';
+  $('view').innerHTML = h;
+  qa('[data-wimg]').forEach(function (el) { var it = list[+el.dataset.wimg], src = webPhotoSrc(it, el); if (src) el.src = src; });
+  qa('[data-wt]').forEach(function (b) { b.onclick = function () { S.webTab = b.dataset.wt; render(); }; });
+  qa('[data-wedit]').forEach(function (b) { b.onclick = function () { webEditor(tab, list.find(function (x) { return x.id === b.dataset.wedit; })); }; });
+  qa('[data-wmv]').forEach(function (b) { b.onclick = function () { api('moveWebItem', { list: tab, id: b.dataset.wmv, dir: +b.dataset.d }).then(function () { render(); }).catch(function () {}); }; });
+  $('wAdd').onclick = function () { webEditor(tab, null); };
+  if ($('wRateGo')) $('wRateGo').onclick = function () { api('saveWebRating', { rating: $('wRate').value }, 'Saving…').then(function () { toast('Rating updated on the website.'); render(); }).catch(function () {}); };
+};
+function webEditor(list, it) {
+  it = it || {}; var photo = { id: it.photoId || '', data: '' };
+  var f;
+  if (list === 'news') f = '<label class="f"><span>Headline</span><input id="wnT" value="' + v(it.title) + '" placeholder="e.g. Now serving Canouan every week"></label>' +
+    '<div class="cols"><label class="f"><span>Date shown</span><input id="wnD" value="' + v(it.date || MONTH[new Date().getMonth()] + ' ' + new Date().getFullYear()) + '"></label><label class="f"><span>Type</span><input id="wnK" value="' + v(it.kind || 'Fleet Update') + '" placeholder="Fleet Update"></label></div>' +
+    '<label class="f"><span>Story</span><textarea id="wnB" rows="6" placeholder="Write it as you would tell a customer.">' + esc(it.body || '') + '</textarea><span class="small muted">Put **two stars** around words to show them in gold.</span></label>' +
+    '<label class="f"><span>Highlights (comma separated)</span><input id="wnP" value="' + v((it.pills || []).join(', ')) + '" placeholder="DAF CF, 8×4 Hook Loader"></label>' +
+    '<div class="cols"><label class="f"><span>Photo label</span><input id="wnL" value="' + v(it.label) + '" placeholder="🚛 NEW FLEET"></label><label class="f"><span>Button to booking form</span><input id="wnBt" value="' + v(it.button) + '" placeholder="e.g. Book now →"></label></div>' +
+    '<label class="f"><span>Footnote</span><input id="wnG" value="' + v(it.tag) + '" placeholder="📍 Based in St. Vincent & The Grenadines"></label>' +
+    '<label class="check"><input type="checkbox" id="wnF"' + (it.featured ? ' checked' : '') + '> Featured (shown large with its photo)</label>';
+  else if (list === 'gallery') f = '<label class="f"><span>Caption</span><input id="wgC" value="' + v(it.cap) + '" placeholder="e.g. Blocks loaded for Union Island"></label>' +
+    '<label class="f"><span>Category</span><select id="wgK">' + WEB_CATS.map(function (c) { return '<option value="' + c[0] + '"' + (it.cat === c[0] ? ' selected' : '') + '>' + c[1] + '</option>'; }).join('') + '</select></label>' +
+    '<label class="check"><input type="checkbox" id="wgH"' + (it.home ? ' checked' : '') + '> Show on the home page</label>';
+  else f = '<div class="cols"><label class="f"><span>Customer name</span><input id="wrN" value="' + v(it.name) + '"></label><label class="f"><span>Stars</span><select id="wrS">' + [5, 4, 3].map(function (n) { return '<option' + ((it.stars || 5) === n ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></label></div>' +
+    '<label class="f"><span>What they said</span><textarea id="wrT" rows="6">' + esc(it.text || '') + '</textarea></label>' +
+    '<label class="f"><span>Source</span><input id="wrM" value="' + v(it.meta || 'Google') + '" placeholder="e.g. 3 reviews · Google"></label>';
+  var ph = list === 'reviews' ? '' : '<div class="web-ph"><img id="wPh" alt=""' + ((photo.id || it.img) ? '' : ' hidden') + '><label class="btn quiet"><input type="file" accept="image/*" id="wPf" hidden>' + icon('camera', 'gi-inline') + ' ' + ((photo.id || it.img) ? 'Change photo' : 'Add a photo') + '</label>' + (list === 'news' && (photo.id || it.img) ? '<button class="btn link" id="wPx">Remove photo</button>' : '') + '</div>';
+  openSheet(it.id ? 'Edit ' + { news: 'news item', gallery: 'photo', reviews: 'review' }[list] : { news: 'New news item', gallery: 'New photo', reviews: 'New review' }[list],
+    ph + f + '<label class="check"><input type="checkbox" id="wHid"' + (it.hidden ? ' checked' : '') + '> Hide from the website</label>' + (it.id ? '<button class="btn link block" id="wDel" style="color:var(--danger)">Delete</button>' : ''), 'Save');
+  if ($('wPh') && (photo.id || it.img)) { var s0 = webPhotoSrc(it, $('wPh')); if (s0) $('wPh').src = s0; }
+  var removePhoto = false;
+  if ($('wPf')) $('wPf').onchange = function () { var fl = this.files[0]; if (!fl) return; shrinkImage(fl).then(function (d) { photo.data = d; $('wPh').src = d; $('wPh').hidden = false; }); };
+  if ($('wPx')) $('wPx').onclick = function () { removePhoto = true; photo = { id: '', data: '' }; $('wPh').hidden = true; this.remove(); };
+  if ($('wDel')) $('wDel').onclick = function () { if (!confirm('Delete this from the website? This cannot be undone.')) return; api('deleteWebItem', { list: list, id: it.id }, 'Deleting…').then(function () { closeSheet(); toast('Removed from the website.'); render(); }).catch(function () {}); };
+  $('sheetGo').onclick = function () {
+    var item = { id: it.id || '', hidden: $('wHid').checked };
+    if (list === 'news') Object.assign(item, { title: $('wnT').value, date: $('wnD').value, kind: $('wnK').value, body: $('wnB').value, pills: $('wnP').value, label: $('wnL').value, button: $('wnBt').value, tag: $('wnG').value, featured: $('wnF').checked });
+    else if (list === 'gallery') Object.assign(item, { cap: $('wgC').value, cat: $('wgK').value, home: $('wgH').checked });
+    else Object.assign(item, { name: $('wrN').value, stars: +$('wrS').value, text: $('wrT').value, meta: $('wrM').value });
+    if (list === 'gallery' && !photo.data && !photo.id && !it.img) return toast('Add a photo.', true);
+    if (removePhoto) { item.photoId = ''; item.removePhoto = true; }
+    var up = photo.data ? api('webPhoto', { photo: photo.data }, 'Uploading the photo…').then(function (r) { item.photoId = r.result.id; }) : Promise.resolve();
+    up.then(function () { return api('saveWebItem', { list: list, item: item }, 'Saving…'); }).then(function () { closeSheet(); toast(item.hidden ? 'Saved and hidden from the website.' : 'Saved. It shows on the website within a minute.'); render(); }).catch(function () {});
+  };
+}
+/** The customer's private account page on the website. */
+function portalLinkSheet(c) {
+  var show = function (url, fresh) {
+    openSheet('Customer account link', '<p class="small muted" style="margin-top:0">' + esc(c.name) + ' can open this link to see their invoices, what has been paid, any balance and the bank details, and download each invoice. Anyone with the link can see the account, so send it only to the customer.</p>' +
+      '<div class="web-link">' + esc(url) + '</div>' +
+      '<div class="btn-row">' + (c.phone ? '<button class="btn gold" id="plWa">WhatsApp</button>' : '<span></span>') + '<button class="btn quiet" id="plCp">Copy link</button></div>' +
+      '<div class="btn-row"><a class="btn quiet" href="' + esc(url) + '" target="_blank" rel="noopener">Open as the customer sees it</a><button class="btn link" id="plNew" style="color:var(--danger)">Make a new link</button></div>' +
+      (fresh ? '<p class="small muted">The old link no longer works.</p>' : ''), 'Done');
+    $('sheetGo').onclick = closeSheet;
+    if ($('plWa')) $('plWa').onclick = function () { window.open(waLink(c.phone, 'Hello ' + c.name.split(' ')[0] + ', here is your account with ' + (S.data.settings.businessName || 'Trans Island Logistics') + '. It shows your invoices, payments and any balance, and you can download each invoice: ' + url), '_blank'); };
+    $('plCp').onclick = function () { try { navigator.clipboard.writeText(url).then(function () { toast('Link copied.'); }); } catch (e) { toast(url); } };
+    $('plNew').onclick = function () { if (!confirm('Make a new link? The link you sent before stops working.')) return; get(true); };
+  };
+  var get = function (reset) { api('portalLink', { clientId: c.id, reset: !!reset }, reset ? 'Making a new link…' : null).then(function (r) { show(r.result.url, reset); }).catch(function () {}); };
+  if (window.PREVIEW) return show(WEB_SITE + '/account#k=preview', false);
+  get(false);
+}
 VIEWS.autopilot = function () {
   var o = apSettings();
   var h = '<div class="card"><h2 style="margin-top:0">Autopilot</h2><p class="small muted" style="margin:0">Choose what your Chief of Staff does on its own. <b>Ask me</b> puts the work in your Inbox for one-tap approval; <b>Automatic</b> is only offered where nothing is recorded or the risk is low.</p></div>';

@@ -9,6 +9,7 @@ import { driveConfigured } from '../lib/drive.mjs';
 import { toolSpecs, runTool, isWrite } from '../lib/cos-tools.mjs';
 import { listThreads, openThread, sendMessage, react, pin, search, getPrefs, setPrefs, jobBookings, STATUSES } from '../lib/messages.mjs';
 import { makeBrief, readReceipt } from '../lib/autopilot.mjs';
+import { website as siteSeed } from '../lib/site.mjs';
 import { emptyDb, normalise, DRIVER_ACTIONS, OTHER_ACTIONS, actions, clientView, inboxAdd, assignPastDrivers, setupOwner, login, makeToken, readToken, publicUser, AppError, addSession, deviceName, inviteByCode, acceptInvite } from '../lib/core.mjs';
 
 const KEY = 'db';
@@ -238,6 +239,20 @@ export default async (req) => {
     if (action === 'msgPin') { const r = await pin(current, user, body.id, body.msgId); return json({ ok: true, thread: await openThread(current, user, r.id) }); }
     if (action === 'msgSearch') return json({ ok: true, hits: await search(current, user, body.q) });
     if (action === 'msgPrefs') return json({ ok: true, prefs: body.prefs ? await setPrefs(user, body.prefs) : await getPrefs(user) });
+    // ---- Website content: photos for Fleet News and the gallery ----
+    if (action === 'webInit') {
+      if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
+      const { db } = await mutate(d => { siteSeed(d); });
+      return json({ ok: true, data: clientView(db, db.users.find(u => u.id === user.id)) });
+    }
+    if (action === 'webPhoto') {
+      if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
+      const data = String(body.photo || '');
+      if (!/^data:image\/(jpeg|png|webp);base64,/.test(data) || data.length > 5_500_000) throw new AppError('That photo could not be used. Try a smaller one.');
+      const id = 'w' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await getStore({ name: 'til-files', consistency: 'strong' }).set(id, data, { metadata: { type: (data.match(/^data:([^;]+);/) || [])[1], name: 'Website photo' } });
+      return json({ ok: true, result: { id } });
+    }
     if (action === 'getFile') {
       const r = await getStore({ name: 'til-files', consistency: 'strong' }).getWithMetadata(String(body.id || ''), { type: 'text' });
       if (!r) throw new AppError('That file was not found.');
@@ -446,6 +461,7 @@ export default async (req) => {
     });
     const me = db.users.find(u => u.id === user.id);
     Object.defineProperty(me, '_sid', { value: user._sid || '', enumerable: false, configurable: true });
+    if (action === 'deleteWebItem' && result && result.fileId) { try { await getStore({ name: 'til-files', consistency: 'strong' }).delete(result.fileId); } catch (e) {} }
     if (action === 'deleteInvoice' && result && result.fileIds && result.fileIds.length) {
       const files = getStore({ name: 'til-files', consistency: 'strong' });
       for (const id of result.fileIds) { try { await files.delete(id); } catch (e) { console.error('file delete failed', id); } }

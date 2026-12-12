@@ -1579,6 +1579,7 @@ export function clientView(db, user) {
     users: (user.role === 'owner' || user.role === 'member') ? db.users.map(publicUser) : [],
     audit: db.audit.slice(0, 200),
     inbox: ['owner', 'member', 'admin'].includes(user.role) ? liveInbox(db).concat((db.inbox || []).filter(x => x.status !== 'open').slice(0, 30)) : [],
-    brief: ['owner', 'member', 'admin'].includes(user.role) ? (db.brief || null) : null
+    brief: ['owner', 'member', 'admin'].includes(user.role) ? (db.brief || null) : null,
+    website: ['owner', 'member', 'admin'].includes(user.role) ? (db.website || null) : null
   };
 }
