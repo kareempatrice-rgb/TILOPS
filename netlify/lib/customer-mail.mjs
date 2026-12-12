@@ -74,7 +74,7 @@ export function reviewEmail(db, client, job) {
 
 /**
  * Who should get a review request today: customers with an email address whose job finished `delay` days ago
- * (a three-day catch-up window in case a run is missed), not asked in the last 120 days, and with nothing overdue.
+ * (a three-day catch-up window in case a run is missed) and not asked in the last 120 days. Late payers are asked too.
  */
 export function pickReviewAsks(db, today) {
   const r = reviewSettings(db.settings); if (!r.on || !r.url) return [];
@@ -84,7 +84,6 @@ export function pickReviewAsks(db, today) {
   Calc.liveInvoices(db).forEach(inv => {
     const c = db.clients.find(x => x.id === inv.clientId);
     if (!c || seen[c.id] || asked[c.id] || c.noCustomerEmails || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '').trim())) return;
-    if (Calc.liveInvoices(db).some(i => i.clientId === c.id && Calc.invStatus(i, t) === 'Overdue')) return;
     const job = (inv.lines || []).filter(l => l.date >= earliest && l.date <= latest).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     if (!job) return;
     seen[c.id] = true; out.push({ client: c, inv, job });

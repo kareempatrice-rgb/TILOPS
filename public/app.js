@@ -4860,7 +4860,7 @@ VIEWS.website = function () {
 };
 function webEmailsHtml() {
   var s = S.data.settings || {}, r = s.reviews || {}, asks = (S.data.reviewAsks || []).slice().reverse();
-  return '<div class="card"><h2>Review requests</h2><p class="small muted" style="margin-top:0">A day after each job, the customer gets a branded thank-you email with a button to leave a Google review. Each customer is asked at most once every four months, never while they have an overdue invoice, and only if they have an email address.</p>' +
+  return '<div class="card"><h2>Review requests</h2><p class="small muted" style="margin-top:0">A day after each job, the customer gets a branded thank-you email with a button to leave a Google review. Each customer is asked at most once every four months, and only if they have an email address.</p>' +
     '<label class="f"><span>Your Google review link</span><input id="rvUrl" inputmode="url" placeholder="https://g.page/r/…/review" value="' + v(r.url) + '"><span class="small muted">In the Google Business Profile app, tap <b>Ask for reviews</b> and copy the link.</span></label>' +
     '<label class="f"><span>When to send</span><select id="rvDelay">' + [[0, 'The evening of the job'], [1, 'The day after the job'], [2, 'Two days after the job'], [3, 'Three days after the job']].map(function (o) { return '<option value="' + o[0] + '"' + ((r.delay == null ? 1 : r.delay) == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
     '<label class="check"><input type="checkbox" id="rvOn"' + (r.on ? ' checked' : '') + '> Send review requests automatically</label>' +

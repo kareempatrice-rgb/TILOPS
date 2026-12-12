@@ -1,6 +1,6 @@
 // Every day at 10am St Vincent time: email a branded thank-you with a Google review link to customers
-// whose job finished recently. Each customer is asked at most once every 120 days, never while they have
-// an overdue invoice, and never if the office has turned customer emails off for them.
+// whose job finished recently. Each customer is asked at most once every 120 days, and never if the office
+// has turned customer emails off for them.
 import { getStore } from '@netlify/blobs';
 import { normalise } from '../lib/core.mjs';
 import { mailConfigured, sendMail } from '../lib/mail.mjs';
