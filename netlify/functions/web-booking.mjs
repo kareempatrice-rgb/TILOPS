@@ -65,7 +65,7 @@ export default async (req, context) => {
   try {
     if (!(await allowed(ip))) return reply(origin, 429, { ok: false, error: 'Too many requests. Please call or WhatsApp us.' });
     const { db, result } = await mutate(d => webBooking(d, body));
-    await notifyPartners(db, { title: 'New website booking', body: result.name + ' · ' + result.label + ' · ' + result.day, url: '/#/inbox', open: 'inbox:website', kind: 'booking', tag: 'web-' + result.id });
+    await notifyPartners(db, { title: result.channel ? 'New booking from ' + result.channel : 'New website booking', body: result.name + ' · ' + result.label + ' · ' + result.day, url: '/#/inbox', open: 'inbox:website', kind: 'booking', tag: 'web-' + result.id });
     return reply(origin, 200, { ok: true, ref: result.ref });
   } catch (e) {
     if (e instanceof AppError) return reply(origin, 400, { ok: false, error: e.message });

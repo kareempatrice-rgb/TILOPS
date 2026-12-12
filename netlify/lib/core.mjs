@@ -279,22 +279,24 @@ export function webBooking(db, input) {
   const route = island ? (inbound ? island + ' → SVG' : 'SVG → ' + island) : '';
   const ref = 'TIL-W' + String(Date.now()).slice(-5) + crypto.randomBytes(1).toString('hex').toUpperCase();
   const name = (first + ' ' + last).trim();
+  // Where the customer came from, when the link said so (e.g. the Book button on Instagram).
+  const CH = { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google' }, channel = CH[String(f.from || '').toLowerCase()] || '';
   // The load field matches the invoice's load list when the customer picked one thing.
   const load = loads.length === 1 ? loads[0] : loads.length ? loads.join(', ') : '';
   const what = [loads.join(', '), desc].filter(Boolean).join(' · ');
-  const b = { id: newId('b'), status: 'Tentative', reportedBy: '', source: 'website', webRef: ref, email,
+  const b = { id: newId('b'), status: 'Tentative', reportedBy: '', source: 'website', channel, webRef: ref, email,
     date: day, time: '', truck: 'DAF Truck 1', route, client: name, phone, load, title: category, sailing: '',
     category, price: 0, qty: 1, costs: COST_KEYS.reduce((o, k) => { o[k] = 0; return o; }, {}), driverId: '',
-    notes: ['Website booking ' + ref, 'Type of work: ' + category + (inbound ? ' (Grenadines to SVG)' : ' (SVG to Grenadines)'), 'Pickup: ' + pickup, 'Delivery: ' + delivery,
+    notes: [(channel ? channel + ' booking ' : 'Website booking ') + ref, 'Type of work: ' + category + (inbound ? ' (Grenadines to SVG)' : ' (SVG to Grenadines)'), 'Pickup: ' + pickup, 'Delivery: ' + delivery,
       loads.length ? 'Load: ' + loads.join(', ') : '', size ? 'Load size: ' + size : '', desc ? 'Details: ' + desc : '', email ? 'Email: ' + email : ''].filter(Boolean).join('\n') };
   const sys = { id: 'website', name: 'Website', role: 'owner' };
   stamp(b, sys, true);
   db.bookings.push(b);
   audit(db, sys, 'Booking request from the website: ' + name, day, { kind: 'booking', id: b.id });
-  inboxAdd(db, { kind: 'website', key: 'web:' + b.id, bookingId: b.id, phone, email, title: 'Website booking: ' + name,
+  inboxAdd(db, { kind: 'website', key: 'web:' + b.id, bookingId: b.id, phone, email, title: (channel ? channel + ' booking: ' : 'Website booking: ') + name,
     sub: shortDate(day) + ' · ' + category + ' · ref ' + ref,
     lines: [['Preferred date', shortDate(day)], ['Pickup', pickup], ['Delivery', delivery], ['Moving', what]].concat(size ? [['Load size', size]] : []).concat([['Phone', phone]]).concat(email ? [['Email', email]] : []) });
-  return { id: b.id, ref, name, day, waste: category, label: category };
+  return { id: b.id, ref, name, day, waste: category, label: category, channel };
 }
 function bookingLine(db, b) {
   const r = (db.settings.routeRates || []).find(x => x.route === b.route), costs = Object.assign({}, b.costs || {});
