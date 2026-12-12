@@ -1,0 +1,93 @@
+// Branded emails to customers (Trans Island Logistics look: navy, gold, the round badge).
+// Used for review requests after a job, and for the customer account link.
+import * as Calc from './calc.mjs';
+
+export const SITE = 'https://tranislandlogistics.com';
+const NAVY = '#0d1b3e', GOLD = '#f5a623', INK = '#1d2433', MUTED = '#5d6b82', PAPER = '#f4f6fa';
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const longDate = d => d ? +d.slice(8, 10) + ' ' + MONTHS[+d.slice(5, 7) - 1] : '';
+const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const svgDay = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
+function addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
+
+/** A complete branded HTML email. Plain tables and inline styles, so it looks right in Gmail, Outlook and Apple Mail. */
+export function brandedEmail({ preheader, kicker, title, paragraphs, button, secondary, signoff, business }) {
+  const b = business || {};
+  const p = (paragraphs || []).map(x => '<p style="margin:0 0 16px;font:16px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '">' + x + '</p>').join('');
+  const btn = button ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:' + GOLD + ';border-radius:8px">' +
+    '<a href="' + esc(button.url) + '" style="display:inline-block;padding:14px 28px;font:bold 15px Helvetica,Arial,sans-serif;letter-spacing:1px;color:' + NAVY + ';text-decoration:none;text-transform:uppercase">' + esc(button.text) + '</a></td></tr></table>' : '';
+  const sec = secondary ? '<p style="margin:0 0 16px;font:15px/1.6 Helvetica,Arial,sans-serif;color:' + MUTED + '">' + secondary + '</p>' : '';
+  const contact = [b.phone ? 'Call ' + esc(b.phone) : '', b.whatsapp ? 'WhatsApp ' + esc(b.whatsapp) : '', '<a href="' + SITE + '" style="color:' + NAVY + '">tranislandlogistics.com</a>'].filter(Boolean).join(' &nbsp;·&nbsp; ');
+  return '<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' + esc(title) + '</title></head>' +
+    '<body style="margin:0;padding:0;background:' + PAPER + '">' +
+    '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' + esc(preheader || '') + '</div>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + PAPER + '"><tr><td align="center" style="padding:24px 12px">' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:#ffffff;border:1px solid #e3e7ef">' +
+    // header
+    '<tr><td align="center" style="background:' + NAVY + ';padding:30px 24px 24px">' +
+    '<img src="' + SITE + '/img/logo.jpg" width="96" height="96" alt="Trans Island Logistics" style="display:block;width:96px;height:96px;border-radius:48px;border:3px solid ' + GOLD + '">' +
+    '<div style="margin-top:14px;font:bold 22px Helvetica,Arial,sans-serif;letter-spacing:2px;color:#ffffff">TRANS ISLAND <span style="color:' + GOLD + '">LOGISTICS</span></div>' +
+    '<div style="margin-top:8px;font:12px Helvetica,Arial,sans-serif;letter-spacing:3px;color:#9ba6b8">ST. VINCENT &amp; THE GRENADINES</div></td></tr>' +
+    '<tr><td style="height:5px;background:' + GOLD + ';line-height:5px;font-size:0">&nbsp;</td></tr>' +
+    // body
+    '<tr><td style="padding:34px 36px 12px">' +
+    (kicker ? '<p style="margin:0 0 10px;font:bold 12px Helvetica,Arial,sans-serif;letter-spacing:3px;color:#b77a0f;text-transform:uppercase">' + esc(kicker) + '</p>' : '') +
+    '<h1 style="margin:0 0 20px;font:bold 30px/1.2 Georgia,\'Times New Roman\',serif;color:' + NAVY + '">' + esc(title) + '</h1>' +
+    p + btn + sec +
+    (signoff ? '<p style="margin:8px 0 0;font:16px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '">' + signoff + '</p>' : '') +
+    '</td></tr>' +
+    // footer
+    '<tr><td style="padding:22px 36px 30px"><div style="border-top:1px solid #e3e7ef;padding-top:18px;font:13px/1.7 Helvetica,Arial,sans-serif;color:' + MUTED + '">' + contact +
+    '<br>Building materials out to the Grenadines, waste back to the mainland.</div></td></tr>' +
+    '</table></td></tr></table></body></html>';
+}
+
+export function reviewSettings(s) {
+  const r = (s && s.reviews) || {};
+  return { on: !!r.on, url: r.url || '', delay: Number.isFinite(+r.delay) ? Math.max(0, Math.min(7, +r.delay)) : 1 };
+}
+
+/** The review request for one customer and one job. */
+export function reviewEmail(db, client, job) {
+  const s = db.settings, r = reviewSettings(s), first = String(client.name || '').split(' ')[0] || 'there';
+  const where = job && job.route ? ' (' + job.route.replace(/\s*→\s*/, ' to ') + ')' : '';
+  const what = job && job.load && job.load !== 'Other' && !/,/.test(job.load) ? job.load.toLowerCase() : 'delivery';
+  const when = job && job.date ? ' on ' + longDate(job.date) : '';
+  const html = brandedEmail({
+    business: s,
+    preheader: 'Thank you for choosing Trans Island Logistics. Could you spare a minute to tell others how we did?',
+    kicker: 'Thank you',
+    title: 'How did we do, ' + first + '?',
+    paragraphs: [
+      'Thank you for trusting us with your ' + esc(what) + esc(where) + esc(when) + '. We hope everything arrived safely and on time.',
+      'We are a locally owned business, and reviews from customers like you are how people across St. Vincent and the Grenadines find us. If you have a minute, we would be grateful if you shared your experience on Google.'
+    ],
+    button: { text: 'Leave a Google review', url: r.url || SITE },
+    secondary: 'Something not right? Reply to this email and we will put it right. Need another trip? <a href="' + SITE + '/book?from=email" style="color:' + NAVY + ';font-weight:bold">Book online in two minutes</a>.',
+    signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>'
+  });
+  const text = 'How did we do, ' + first + '?\n\nThank you for trusting us with your ' + what + where + when + '. We hope everything arrived safely and on time.\n\n' +
+    'We are a local business, and reviews are how people across St. Vincent and the Grenadines find us. If you have a minute, please share your experience on Google:\n' + (r.url || SITE) + '\n\n' +
+    'Something not right? Just reply to this email. Need another trip? ' + SITE + '/book?from=email\n\nWith thanks,\nThe Trans Island Logistics team\n' + (s.phone || '');
+  return { subject: 'Thank you for choosing Trans Island Logistics', html, text };
+}
+
+/**
+ * Who should get a review request today: customers with an email address whose job finished `delay` days ago
+ * (a three-day catch-up window in case a run is missed), not asked in the last 120 days, and with nothing overdue.
+ */
+export function pickReviewAsks(db, today) {
+  const r = reviewSettings(db.settings); if (!r.on || !r.url) return [];
+  const t = today || svgDay(), latest = addDays(t, -r.delay), earliest = addDays(latest, -3);
+  const asked = {}; (db.reviewAsks || []).forEach(a => { if (a.at >= addDays(t, -120)) asked[a.clientId] = true; });
+  const out = [], seen = {};
+  Calc.liveInvoices(db).forEach(inv => {
+    const c = db.clients.find(x => x.id === inv.clientId);
+    if (!c || seen[c.id] || asked[c.id] || c.noCustomerEmails || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '').trim())) return;
+    if (Calc.liveInvoices(db).some(i => i.clientId === c.id && Calc.invStatus(i, t) === 'Overdue')) return;
+    const job = (inv.lines || []).filter(l => l.date >= earliest && l.date <= latest).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+    if (!job) return;
+    seen[c.id] = true; out.push({ client: c, inv, job });
+  });
+  return out;
+}

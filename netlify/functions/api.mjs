@@ -245,6 +245,15 @@ export default async (req) => {
       const { db } = await mutate(d => { siteSeed(d); });
       return json({ ok: true, data: clientView(db, db.users.find(u => u.id === user.id)) });
     }
+    if (action === 'sendSampleReview') {
+      if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
+      const { db } = await readDb();
+      const { reviewEmail } = await import('../lib/customer-mail.mjs');
+      const job = { date: new Date(Date.now() - 4 * 3600000 - 86400000).toISOString().slice(0, 10), route: 'SVG → Union Island', load: 'Blocks' };
+      const m = reviewEmail(db, { name: user.name || 'Kareem' }, job);
+      await sendMail({ to: mailFrom(), fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text });
+      return json({ ok: true, result: { to: mailFrom() } });
+    }
     if (action === 'webPhoto') {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
       const data = String(body.photo || '');

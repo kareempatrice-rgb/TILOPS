@@ -12,6 +12,7 @@ import { publicContent, isWebsitePhoto, trackBooking, clientByKey, account, SITE
 import { buildInvoicePdf } from '../lib/invoicepdf.mjs';
 import { logoDataUrl } from '../lib/reports.mjs';
 import { mailConfigured, sendMail } from '../lib/mail.mjs';
+import { brandedEmail } from '../lib/customer-mail.mjs';
 
 const ALLOWED = [SITE, 'https://www.tranislandlogistics.com'];
 const store = () => getStore({ name: 'til-data', consistency: 'strong' });
@@ -98,8 +99,12 @@ export default async (req, context) => {
       const { result: c } = await mutate(d => { const c = d.clients.find(x => String(x.email || '').trim().toLowerCase() === email); if (c && !c.portalKey) { c.portalKey = crypto.randomBytes(18).toString('base64url'); c.portalSince = new Date().toISOString(); } return c ? { name: c.name, key: c.portalKey } : null; });
       if (c) {
         const s = d0.settings;
-        await sendMail({ to: email, subject: 'Your account with ' + s.businessName,
-          text: 'Hello ' + c.name + ',\n\nHere is the private link to your account with ' + s.businessName + '. It shows your invoices, what has been paid and any balance, and lets you download each invoice.\n\n' + SITE + '/account#k=' + c.key + '\n\nKeep this link to yourself: anyone with it can see your account.\n\nThank you,\n' + s.businessName + '\n' + (s.phone || '') });
+        const url = SITE + '/account#k=' + c.key;
+        const html = brandedEmail({ business: s, preheader: 'Your invoices, payments and balance in one place.', kicker: 'Your account', title: 'Hello ' + String(c.name).split(' ')[0] + ', here is your account',
+          paragraphs: ['This private link shows your invoices, what has been paid and any balance, and lets you download each invoice whenever you need it.', 'Keep it to yourself: anyone with the link can see your account.'],
+          button: { text: 'Open my account', url }, signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>' });
+        await sendMail({ to: email, fromName: 'Trans Island Logistics', replyTo: s.email || undefined, subject: 'Your account with ' + s.businessName, html,
+          text: 'Hello ' + c.name + ',\n\nHere is the private link to your account with ' + s.businessName + '. It shows your invoices, what has been paid and any balance, and lets you download each invoice.\n\n' + url + '\n\nKeep this link to yourself: anyone with it can see your account.\n\nThank you,\n' + s.businessName + '\n' + (s.phone || '') });
       }
       return done;
     }

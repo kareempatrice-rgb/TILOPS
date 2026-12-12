@@ -2590,7 +2590,8 @@ VIEWS.client = function () {
   if (tab === 'overview') {
     h += '<div class="card"><h2>Contact Information</h2><p style="margin:0">' + esc([c.phone, c.email, c.address].filter(Boolean).join(' · ') || 'No contact details saved') + '</p>' + (c.notes ? '<p class="muted small">' + esc(c.notes) + '</p>' : '') +
       (ro ? '' : '<div class="btn-row"><button class="btn quiet" id="editC">Edit details</button><button class="btn gold" id="invC">New invoice</button></div><button class="btn link" id="quoteC">New quote for ' + esc(c.name.split(' ')[0]) + '</button>') + '</div>' +
-      (isAdmin() ? '<div class="card"><h2>Online Account</h2><p class="small muted" style="margin:0 0 10px">' + (c.portalKey ? 'A private link is set up. ' : '') + 'Send ' + esc(c.name.split(' ')[0]) + ' a private link to see their invoices, balance and bank details on the website, and download each invoice.</p><button class="btn quiet block" id="plC">' + icon('link', 'gi-inline') + ' ' + (c.portalKey ? 'Share account link' : 'Create account link') + '</button></div>' : '') +
+      (isAdmin() ? '<div class="card"><h2>Online Account</h2><p class="small muted" style="margin:0 0 10px">' + (c.portalKey ? 'A private link is set up. ' : '') + 'Send ' + esc(c.name.split(' ')[0]) + ' a private link to see their invoices, balance and bank details on the website, and download each invoice.</p><button class="btn quiet block" id="plC">' + icon('link', 'gi-inline') + ' ' + (c.portalKey ? 'Share account link' : 'Create account link') + '</button>' +
+      (c.email ? '<label class="check" style="margin:12px 0 0"><input type="checkbox" id="ceOff"' + (c.noCustomerEmails ? ' checked' : '') + '> Don\'t send ' + esc(c.name.split(' ')[0]) + ' review emails</label>' : '') + '</div>' : '') +
       '<div class="card"><h2>Account Insights</h2><ul class="obs">' +
       '<li class="' + (x.band === 'Strong' ? 'pos' : x.band === 'Watch' ? 'warn' : 'neg') + '">' + icon('shield', 'gi-obs') + '<div><b>Payment health: ' + x.band + '</b><p>' + (x.why.length ? 'Because of ' + x.why.join(', ') + '.' : 'No overdue balances, and margin is healthy.') + '</p><span class="small muted">Based on overdue balances, on-time payment (' + (x.sample ? x.sample + ' recorded payments' : 'no recorded payments yet') + '), activity and contribution margin. This is an internal attention flag, not a credit score.</span></div></li>' +
       (x.avgDays != null ? '<li class="info">' + icon('calendar', 'gi-obs') + '<div><b>Pays in ' + Math.round(x.avgDays) + ' days on average</b><p>On time ' + pct(x.onTime) + ' of the time.</p><span class="small muted">From ' + x.sample + ' payments recorded in the app.</span></div></li>' : '<li class="info">' + icon('info', 'gi-obs') + '<div><b>Payment timing</b><p>Insufficient data: payment speed appears once payments are recorded in the app.</p></div></li>') +
@@ -2623,6 +2624,7 @@ VIEWS.client = function () {
   qa('[data-bkgo]').forEach(function (b) { b.onclick = function () { go('bookings'); }; });
   if ($('editC')) $('editC').onclick = function () { clientEditor(c); };
   if ($('plC')) $('plC').onclick = function () { portalLinkSheet(c); };
+  if ($('ceOff')) $('ceOff').onchange = function () { var off = this.checked; api('setCustomerEmails', { clientId: c.id, off: off }).then(function () { toast(off ? 'No more review emails to this customer.' : 'Review emails back on for this customer.'); }).catch(function () {}); };
   if ($('invC')) $('invC').onclick = function () { invoiceEditor(null, c); };
   if ($('quoteC')) $('quoteC').onclick = function () { invoiceEditor(null, c, 'quote'); };
   if ($('stmtC')) $('stmtC').onclick = function () { pdfSheet('Statement for ' + c.name, function () { return statementPdf(c); }, c); };
@@ -4820,7 +4822,7 @@ VIEWS.inbox = function () {
 /* ==================== website (content on tranislandlogistics.com) ==================== */
 var WEB_SITE = 'https://tranislandlogistics.com';
 var WEB_CATS = [['materials', 'Building Materials'], ['garbage', 'Waste Removal'], ['islands', 'The Islands']];
-var WEB_TABS = [['news', 'Fleet News'], ['gallery', 'Gallery'], ['reviews', 'Reviews']];
+var WEB_TABS = [['news', 'Fleet News'], ['gallery', 'Gallery'], ['reviews', 'Reviews'], ['emails', 'Customer emails']];
 function webPhotoSrc(it, el) {
   if (it.photoId) { api('getFile', { id: it.photoId }).then(function (r) { el.src = r.file.data; }).catch(function () {}); return ''; }
   return it.img || '';
@@ -4835,7 +4837,8 @@ VIEWS.website = function () {
   var tab = S.webTab || 'news', list = w[tab] || [];
   var h = '<div class="card"><h2 style="margin-top:0">Website</h2><p class="small muted" style="margin:0">What you change here shows on <b>tranislandlogistics.com</b> within a minute. Hidden items stay saved but are not shown.</p>' +
     '<div class="btn-row" style="margin-top:10px"><a class="btn quiet" href="' + WEB_SITE + '" target="_blank" rel="noopener">' + icon('globe', 'gi-inline') + ' Open the website</a><span></span></div>' +
-    '<div class="ins-chips tabs-row" style="margin-top:12px">' + WEB_TABS.map(function (t) { return '<button class="chip" data-wt="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + ' · ' + ((w[t[0]] || []).filter(function (x) { return !x.hidden; }).length) + '</button>'; }).join('') + '</div></div>';
+    '<div class="ins-chips tabs-row" style="margin-top:12px">' + WEB_TABS.map(function (t) { return '<button class="chip" data-wt="' + t[0] + '" aria-pressed="' + (tab === t[0]) + '">' + t[1] + (t[0] === 'emails' ? '' : ' · ' + ((w[t[0]] || []).filter(function (x) { return !x.hidden; }).length)) + '</button>'; }).join('') + '</div></div>';
+  if (tab === 'emails') { $('view').innerHTML = h + webEmailsHtml(); webEmailsWire(); qa('[data-wt]').forEach(function (b) { b.onclick = function () { S.webTab = b.dataset.wt; render(); }; }); return; }
   if (tab === 'reviews') h += '<div class="card"><div class="cols"><label class="f"><span>Star rating shown</span><input id="wRate" inputmode="decimal" value="' + esc(w.rating || '5.0') + '"></label><div style="align-self:end"><button class="btn quiet block" id="wRateGo">Save rating</button></div></div></div>';
   h += '<button class="btn gold block" id="wAdd">' + { news: 'Add a news item', gallery: 'Add a photo', reviews: 'Add a review' }[tab] + '</button>';
   h += '<div class="card flush"><ul class="list web-list">' + (list.length ? list.map(function (it, k) {
@@ -4855,6 +4858,22 @@ VIEWS.website = function () {
   $('wAdd').onclick = function () { webEditor(tab, null); };
   if ($('wRateGo')) $('wRateGo').onclick = function () { api('saveWebRating', { rating: $('wRate').value }, 'Saving…').then(function () { toast('Rating updated on the website.'); render(); }).catch(function () {}); };
 };
+function webEmailsHtml() {
+  var s = S.data.settings || {}, r = s.reviews || {}, asks = (S.data.reviewAsks || []).slice().reverse();
+  return '<div class="card"><h2>Review requests</h2><p class="small muted" style="margin-top:0">A day after each job, the customer gets a branded thank-you email with a button to leave a Google review. Each customer is asked at most once every four months, never while they have an overdue invoice, and only if they have an email address.</p>' +
+    '<label class="f"><span>Your Google review link</span><input id="rvUrl" inputmode="url" placeholder="https://g.page/r/…/review" value="' + v(r.url) + '"><span class="small muted">In the Google Business Profile app, tap <b>Ask for reviews</b> and copy the link.</span></label>' +
+    '<label class="f"><span>When to send</span><select id="rvDelay">' + [[0, 'The evening of the job'], [1, 'The day after the job'], [2, 'Two days after the job'], [3, 'Three days after the job']].map(function (o) { return '<option value="' + o[0] + '"' + ((r.delay == null ? 1 : r.delay) == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
+    '<label class="check"><input type="checkbox" id="rvOn"' + (r.on ? ' checked' : '') + '> Send review requests automatically</label>' +
+    '<div class="btn-row"><button class="btn quiet" id="rvTest">Send me a sample</button><button class="btn gold" id="rvSave">Save</button></div></div>' +
+    '<div class="card"><h2>Online payment link</h2><p class="small muted" style="margin-top:0">If you set up a way to take card payments, paste its payment link here and a <b>Pay online</b> button appears on each customer\'s account page. Leave it blank to show bank details only.</p>' +
+    '<label class="f"><span>Payment link (optional)</span><input id="payLink" inputmode="url" placeholder="https://…" value="' + v(s.payLink) + '"></label><button class="btn quiet block" id="paySave">Save payment link</button></div>' +
+    '<div class="card"><h2>Sent recently</h2>' + (asks.length ? '<ul class="list">' + asks.map(function (a) { return '<li><span>' + esc(a.name || 'Customer') + '</span><span class="small muted">' + esc(longDate(a.at)) + '</span></li>'; }).join('') + '</ul>' : '<p class="small muted" style="margin:0">None yet.</p>') + '</div>';
+}
+function webEmailsWire() {
+  $('rvSave').onclick = function () { api('saveCustomerMail', { reviews: { url: $('rvUrl').value.trim(), delay: +$('rvDelay').value, on: $('rvOn').checked } }, 'Saving…').then(function () { toast($('rvOn').checked ? 'Review requests are on.' : 'Saved. Review requests are off.'); render(); }).catch(function () {}); };
+  $('rvTest').onclick = function () { api('sendSampleReview', {}, 'Sending…').then(function (r) { toast('Sample sent to ' + r.result.to); }).catch(function () {}); };
+  $('paySave').onclick = function () { api('saveCustomerMail', { payLink: $('payLink').value.trim() }, 'Saving…').then(function () { toast('Saved.'); render(); }).catch(function () {}); };
+}
 function webEditor(list, it) {
   it = it || {}; var photo = { id: it.photoId || '', data: '' };
   var f;

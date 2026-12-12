@@ -280,7 +280,7 @@ export function webBooking(db, input) {
   const ref = 'TIL-W' + String(Date.now()).slice(-5) + crypto.randomBytes(1).toString('hex').toUpperCase();
   const name = (first + ' ' + last).trim();
   // Where the customer came from, when the link said so (e.g. the Book button on Instagram).
-  const CH = { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google' }, channel = CH[String(f.from || '').toLowerCase()] || '';
+  const CH = { instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google', email: 'Email' }, channel = CH[String(f.from || '').toLowerCase()] || '';
   // The load field matches the invoice's load list when the customer picked one thing.
   const load = loads.length === 1 ? loads[0] : loads.length ? loads.join(', ') : '';
   const what = [loads.join(', '), desc].filter(Boolean).join(' · ');
@@ -1591,6 +1591,7 @@ export function clientView(db, user) {
     audit: db.audit.slice(0, 200),
     inbox: ['owner', 'member', 'admin'].includes(user.role) ? liveInbox(db).concat((db.inbox || []).filter(x => x.status !== 'open').slice(0, 30)) : [],
     brief: ['owner', 'member', 'admin'].includes(user.role) ? (db.brief || null) : null,
-    website: ['owner', 'member', 'admin'].includes(user.role) ? (db.website || null) : null
+    website: ['owner', 'member', 'admin'].includes(user.role) ? (db.website || null) : null,
+    reviewAsks: ['owner', 'member', 'admin'].includes(user.role) ? (db.reviewAsks || []).slice(-20) : []
   };
 }

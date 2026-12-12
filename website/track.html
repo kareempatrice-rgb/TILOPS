@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Track a Booking · Trans Island Logistics SVG</title>
+<meta name="description" content="Check where your booking stands, using the reference from your booking confirmation."/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Trans Island Logistics SVG"/>
+<meta property="og:title" content="Track a Booking | Trans Island Logistics SVG"/>
+<meta property="og:description" content="Check where your booking stands, using the reference from your booking confirmation."/>
+<meta property="og:url" content="https://tranislandlogistics.com/track"/>
+<meta property="og:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:secure_url" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:type" content="image/jpeg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Trans Island Logistics trucks, trucking across St. Vincent and the Grenadines"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Track a Booking | Trans Island Logistics SVG"/>
+<meta name="twitter:description" content="Check where your booking stands, using the reference from your booking confirmation."/>
+<meta name="twitter:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<link rel="icon" href="/img/logo.jpg"/>
+<link rel="apple-touch-icon" href="/img/logo.jpg"/>
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/portal.css"/>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/img/logo.jpg" alt=""/><b>TRANS ISLAND <span>LOGISTICS</span></b></a>
+  <a class="top-link" href="/#booking">BOOK NOW</a>
+</header>
+<main>
+  <p class="tag">Your booking</p>
+  <h1>TRACK A <span>BOOKING</span></h1>
+  <p class="lead">Enter the reference from your booking confirmation. It starts with TIL-W.</p>
+  <div class="card">
+    <form class="field" id="f">
+      <input id="ref" placeholder="TIL-W12345AB" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Booking reference"/>
+      <button class="btn" id="go" type="submit">TRACK →</button>
+    </form>
+    <p class="msg err hidden" id="err"></p>
+  </div>
+  <div class="card hidden" id="res">
+    <p class="muted" id="rRef"></p>
+    <h2 id="rHead"></h2>
+    <div class="steps" id="rSteps"></div>
+    <p id="rMsg" style="margin:10px 0 16px"></p>
+    <dl class="kv" id="rKv"></dl>
+  </div>
+  <p class="muted">Questions about your booking? WhatsApp us on <a href="https://wa.me/447557799046">+44 755 779 9046</a> or call <a href="tel:+17844938441">+1 (784) 493-8441</a>.</p>
+</main>
+<footer>© Trans Island Logistics SVG · St. Vincent &amp; The Grenadines · <a href="/">Home</a> · <a href="/account">My Account</a></footer>
+<script>
+(function(){
+  var API = 'https://tilops.netlify.app/site/track';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  function show(b) {
+    $('rRef').textContent = 'Reference ' + b.ref;
+    $('rHead').textContent = (b.name ? b.name + ', ' : '') + (b.status === 'cancelled' ? 'this request was not taken forward' : b.status === 'delivered' ? 'your job is complete' : b.status === 'confirmed' ? 'your job is confirmed' : 'we have your request');
+    $('rSteps').innerHTML = b.status === 'cancelled' ? '' : b.steps.map(function (s, i) { return '<div class="step' + (i <= b.step ? ' on' : '') + '"><i>' + (i < b.step || b.step === 2 ? '✓' : i + 1) + '</i>' + esc(s) + '</div>'; }).join('');
+    $('rMsg').textContent = b.message;
+    $('rKv').innerHTML = '<dt>Service</dt><dd>' + esc(b.service) + '</dd><dt>' + (b.status === 'received' ? 'Requested date' : 'Date') + '</dt><dd>' + esc(b.dateText) + '</dd>' + (b.route ? '<dt>Route</dt><dd>' + esc(b.route) + '</dd>' : '');
+    $('res').classList.remove('hidden');
+  }
+  function look(ref) {
+    $('err').classList.add('hidden'); $('res').classList.add('hidden');
+    ref = String(ref || '').trim().toUpperCase(); if (!ref) return;
+    $('go').disabled = true; $('go').textContent = 'CHECKING…';
+    fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: ref }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) { show(d.booking); try { history.replaceState(null, '', '#' + ref); } catch (e) {} } else { $('err').textContent = d.error || 'Something went wrong.'; $('err').classList.remove('hidden'); } })
+      .catch(function () { $('err').textContent = 'We could not check right now. Please try again, or contact us on WhatsApp.'; $('err').classList.remove('hidden'); })
+      .then(function () { $('go').disabled = false; $('go').textContent = 'TRACK →'; });
+  }
+  $('f').onsubmit = function (e) { e.preventDefault(); look($('ref').value); };
+  var h = decodeURIComponent(location.hash.slice(1)); if (h) { $('ref').value = h; look(h); }
+})();
+</script>
+</body>
+</html>

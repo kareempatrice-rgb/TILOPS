@@ -119,6 +119,28 @@ Object.assign(actions, {
     adminOnly(user); const r = str(rating, 4); if (!/^[1-5](\.\d)?$/.test(r)) throw new AppError('Enter a rating such as 4.9 or 5.0.');
     website(db).rating = r; db.website.updated = nowIso(); return {};
   },
+  /** Customer emails: the review request after each job, and an optional online payment link. */
+  saveCustomerMail(db, user, { reviews, payLink }) {
+    adminOnly(user);
+    if (reviews) {
+      const url = str(reviews.url, 300);
+      if (url && !/^https:\/\/[^\s]+$/.test(url)) throw new AppError('The review link should start with https://');
+      if (reviews.on && !url) throw new AppError('Add your Google review link first.');
+      db.settings.reviews = { on: !!reviews.on, url, delay: Math.max(0, Math.min(7, parseInt(reviews.delay, 10) || 0)) };
+    }
+    if (payLink !== undefined) {
+      const u = str(payLink, 300);
+      if (u && !/^https:\/\/[^\s]+$/.test(u)) throw new AppError('The payment link should start with https://');
+      db.settings.payLink = u;
+    }
+    return {};
+  },
+  /** Stop or restart customer emails for one customer. */
+  setCustomerEmails(db, user, { clientId, off }) {
+    adminOnly(user);
+    const c = db.clients.find(x => x.id === clientId); if (!c) throw new AppError('That customer no longer exists.');
+    c.noCustomerEmails = !!off; return {};
+  },
   /** The private link a customer uses to see their account on the website. */
   portalLink(db, user, { clientId, reset }) {
     adminOnly(user);
@@ -160,7 +182,7 @@ export function account(db, c) {
     .map(b => ({ date: b.date, dateText: longDate(b.date), route: b.route || '', load: b.load || '', ref: b.webRef || '', status: b.status === 'Tentative' ? 'Request received' : b.status === 'Booked' ? 'Confirmed' : 'Completed', upcoming: b.date >= t }));
   return {
     name: c.name, today: t,
-    business: { name: s.businessName, phone: s.phone, whatsapp: s.whatsapp, email: s.email, bankName: s.bankName, accountName: s.accountName, accountNumber: s.accountNumber, paymentDays: s.paymentDays },
+    business: { name: s.businessName, phone: s.phone, whatsapp: s.whatsapp, email: s.email, bankName: s.bankName, accountName: s.accountName, accountNumber: s.accountNumber, paymentDays: s.paymentDays, payLink: s.payLink || '' },
     totals: { invoiced: sum('total'), paid: sum('paid'), balance: sum('balance'), overdue },
     invoices: rows, bookings
   };

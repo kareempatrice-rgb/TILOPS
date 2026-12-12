@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>My Account · Trans Island Logistics SVG</title>
+<meta name="description" content="Your invoices, payments and balance with Trans Island Logistics SVG."/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Trans Island Logistics SVG"/>
+<meta property="og:title" content="My Account | Trans Island Logistics SVG"/>
+<meta property="og:description" content="Your invoices, payments and balance with Trans Island Logistics SVG."/>
+<meta property="og:url" content="https://tranislandlogistics.com/account"/>
+<meta property="og:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:secure_url" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:type" content="image/jpeg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Trans Island Logistics trucks, trucking across St. Vincent and the Grenadines"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="My Account | Trans Island Logistics SVG"/>
+<meta name="twitter:description" content="Your invoices, payments and balance with Trans Island Logistics SVG."/>
+<meta name="twitter:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<link rel="icon" href="/img/logo.jpg"/>
+<link rel="apple-touch-icon" href="/img/logo.jpg"/>
+
+<meta name="robots" content="noindex"/>
+<meta name="referrer" content="no-referrer"/>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@400;500;600;700&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="/portal.css"/>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><img src="/img/logo.jpg" alt=""/><b>TRANS ISLAND <span>LOGISTICS</span></b></a>
+  <a class="top-link" href="/#booking">BOOK NOW</a>
+</header>
+<main>
+  <p class="tag">Customer account</p>
+  <h1 id="title">MY <span>ACCOUNT</span></h1>
+
+  <!-- No link yet: ask for it by email -->
+  <div id="ask" class="hidden">
+    <p class="lead">Your account shows your invoices, what has been paid and any balance, and lets you download each invoice. Open it from the private link we send you, or have the link emailed to the address on your account.</p>
+    <div class="card">
+      <form class="field" id="fm">
+        <input id="em" type="email" placeholder="you@example.com" autocomplete="email" aria-label="Email address"/>
+        <button class="btn" id="emGo" type="submit">EMAIL MY LINK →</button>
+      </form>
+      <p class="msg hidden" id="emMsg"></p>
+    </div>
+    <p class="muted">No email on your account? Ask us on WhatsApp at <a href="https://wa.me/447557799046">+44 755 779 9046</a> and we will send you your link.</p>
+  </div>
+
+  <p class="lead hidden" id="loading">Loading your account…</p>
+  <div class="card hidden" id="bad"><p id="badMsg"></p><p class="muted" style="margin-top:10px"><a href="/account" id="badAsk">Have a new link emailed to you</a></p></div>
+
+  <div id="acct" class="hidden">
+    <p class="lead" id="hello"></p>
+    <div class="stats" id="stats"></div>
+    <div class="card" id="payCard">
+      <h2>How to pay</h2>
+      <a class="btn hidden" id="payOnline" href="#" target="_blank" rel="noopener" style="margin-bottom:14px">PAY ONLINE →</a>
+      <dl class="kv" id="bank"></dl>
+      <p class="muted" style="margin-top:12px">Please use your invoice number as the payment reference. Paid already? <a id="paidWa" href="#">Let us know on WhatsApp</a>.</p>
+    </div>
+    <div class="card">
+      <h2>Invoices</h2>
+      <div class="tabs" id="tabs"><button data-t="open" aria-pressed="true">To pay</button><button data-t="all" aria-pressed="false">All</button></div>
+      <div id="invs"></div>
+    </div>
+    <div class="card hidden" id="bkCard"><h2>Your jobs</h2><div id="bks"></div></div>
+    <p class="muted">Keep this page's link private: anyone with it can see your account. Questions? WhatsApp <a href="https://wa.me/447557799046">+44 755 779 9046</a> or call <a href="tel:+17844938441">+1 (784) 493-8441</a>.</p>
+  </div>
+</main>
+<footer>© Trans Island Logistics SVG · St. Vincent &amp; The Grenadines · <a href="/">Home</a> · <a href="/track">Track a Booking</a></footer>
+<script>
+(function(){
+  var API = 'https://tilops.netlify.app/site/';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (t) { return String(t == null ? '' : t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var ec = function (n) { return 'EC$' + (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+  var M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var nice = function (d) { return d ? +d.slice(8, 10) + ' ' + M[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4) : ''; };
+  var post = function (path, body) { return fetch(API + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }); };
+
+  // The key travels in the part of the address after #, which is never sent to any server or kept in its logs.
+  var key = (location.hash.match(/k=([A-Za-z0-9_-]+)/) || [])[1];
+  if (key) { try { sessionStorage.setItem('til_k', key); } catch (e) {} }
+  else { try { key = sessionStorage.getItem('til_k'); } catch (e) {} }
+
+  function showAsk() { $('ask').classList.remove('hidden'); }
+  $('fm').onsubmit = function (e) {
+    e.preventDefault(); var b = $('emGo'); b.disabled = true; b.textContent = 'SENDING…';
+    post('link', { email: $('em').value }).then(function (d) { $('emMsg').textContent = d.ok ? d.message : d.error; $('emMsg').className = 'msg' + (d.ok ? '' : ' err'); })
+      .catch(function () { $('emMsg').textContent = 'That did not go through. Please try again.'; $('emMsg').className = 'msg err'; })
+      .then(function () { b.disabled = false; b.textContent = 'EMAIL MY LINK →'; });
+  };
+  $('badAsk').onclick = function () { try { sessionStorage.removeItem('til_k'); } catch (e) {} };
+
+  if (!key) return showAsk();
+  $('loading').classList.remove('hidden');
+  post('account', { key: key }).then(function (d) {
+    $('loading').classList.add('hidden');
+    if (!d.ok) { try { sessionStorage.removeItem('til_k'); } catch (e) {} $('badMsg').textContent = d.error; $('bad').classList.remove('hidden'); return; }
+    render(d.account);
+  }).catch(function () { $('loading').textContent = 'We could not load your account right now. Please try again in a moment.'; });
+
+  function render(a) {
+    var t = a.totals, b = a.business, first = String(a.name).split(' ')[0];
+    $('title').innerHTML = esc(a.name).toUpperCase().replace(/^(\S+)(.*)$/, '$1<span>$2</span>');
+    $('hello').textContent = t.balance > 0.009 ? 'Hello ' + first + '. Here is what is open on your account today, with your invoices below.' : 'Hello ' + first + '. Your account is fully paid. Thank you.';
+    $('stats').innerHTML = '<div class="stat"><span>Balance to pay</span><b class="' + (t.balance > 0.009 ? 'due' : '') + '">' + ec(t.balance) + '</b></div>' +
+      (t.overdue > 0.009 ? '<div class="stat"><span>Overdue</span><b class="late">' + ec(t.overdue) + '</b></div>' : '') +
+      '<div class="stat"><span>Paid so far</span><b>' + ec(t.paid) + '</b></div><div class="stat"><span>Total invoiced</span><b>' + ec(t.invoiced) + '</b></div>';
+    $('bank').innerHTML = '<dt>Bank</dt><dd>' + esc(b.bankName) + '</dd><dt>Account name</dt><dd>' + esc(b.accountName) + '</dd><dt>Account number</dt><dd>' + esc(b.accountNumber) + '</dd>';
+    if (b.payLink && /^https:\/\//.test(b.payLink)) { $('payOnline').href = b.payLink; $('payOnline').classList.remove('hidden'); }
+    if (!(t.balance > 0.009)) $('payCard').classList.add('hidden');
+    var wa = String(b.whatsapp || '').replace(/[^0-9]/g, '');
+    $('paidWa').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hello, this is ' + a.name + '. I have made a payment for invoice ');
+    var tab = 'open';
+    function list() {
+      var rows = a.invoices.filter(function (i) { return tab === 'all' || i.balance > 0.009; });
+      $('invs').innerHTML = rows.length ? rows.map(function (i) {
+        return '<div class="inv"><div><span class="no">Invoice ' + esc(i.ref) + '</span><span class="pill ' + esc(i.status) + '">' + esc(i.status) + '</span><div class="muted">Issued ' + nice(i.date) + (i.balance > 0.009 && i.due ? ' · due ' + nice(i.due) : '') + '</div></div>' +
+          '<div class="amt">' + ec(i.total) + (i.balance > 0.009 && i.paid > 0 ? '<div class="muted">' + ec(i.balance) + ' left</div>' : '') + '</div>' +
+          (i.jobs.length ? '<div class="jobs">' + i.jobs.map(esc).join('<br/>') + '</div>' : '') +
+          '<div class="acts"><a href="' + API + 'invoice?k=' + encodeURIComponent(key) + '&id=' + encodeURIComponent(i.id) + '" target="_blank" rel="noopener">Download PDF</a></div></div>';
+      }).join('') : '<p class="muted">' + (tab === 'open' ? 'Nothing to pay. Thank you.' : 'No invoices yet.') + '</p>';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (btn) { btn.onclick = function () { tab = btn.dataset.t; Array.prototype.forEach.call(document.querySelectorAll('#tabs button'), function (x) { x.setAttribute('aria-pressed', x === btn); }); list(); }; });
+    if (!a.invoices.some(function (i) { return i.balance > 0.009; })) { tab = 'all'; $('tabs').classList.add('hidden'); }
+    list();
+    if (a.bookings.length) {
+      $('bks').innerHTML = a.bookings.slice().reverse().slice(0, 12).map(function (k) { return '<div class="bk"><div><b>' + esc(k.dateText) + '</b><div class="muted">' + esc([k.route, k.load].filter(Boolean).join(' · ')) + '</div></div><div><span class="pill ' + (k.status === 'Completed' ? 'Paid' : k.status === 'Confirmed' ? 'Unpaid' : 'soft') + '">' + esc(k.status) + '</span></div></div>'; }).join('');
+      $('bkCard').classList.remove('hidden');
+    }
+    $('acct').classList.remove('hidden');
+  }
+})();
+</script>
+</body>
+</html>

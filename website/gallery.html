@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Gallery — Trans Island Logistics SVG</title>
+<meta name="description" content="Our trucks, job sites and deliveries across St. Vincent and the Grenadines."/>
+<meta property="og:type" content="website"/>
+<meta property="og:site_name" content="Trans Island Logistics SVG"/>
+<meta property="og:title" content="Photo Gallery | Trans Island Logistics SVG"/>
+<meta property="og:description" content="Our trucks, job sites and deliveries across St. Vincent and the Grenadines."/>
+<meta property="og:url" content="https://tranislandlogistics.com/gallery"/>
+<meta property="og:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:secure_url" content="https://tranislandlogistics.com/img/share.jpg"/>
+<meta property="og:image:type" content="image/jpeg"/>
+<meta property="og:image:width" content="1200"/>
+<meta property="og:image:height" content="630"/>
+<meta property="og:image:alt" content="Trans Island Logistics trucks, trucking across St. Vincent and the Grenadines"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:title" content="Photo Gallery | Trans Island Logistics SVG"/>
+<meta name="twitter:description" content="Our trucks, job sites and deliveries across St. Vincent and the Grenadines."/>
+<meta name="twitter:image" content="https://tranislandlogistics.com/img/share.jpg"/>
+<link rel="icon" href="/img/logo.jpg"/>
+<link rel="apple-touch-icon" href="/img/logo.jpg"/>
+
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Oswald:wght@300;400;500;600;700&family=Source+Sans+3:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+:root{
+  --navy:#0d1b3e;--gold:#f5a623;--green:#2d7a2d;
+  --white:#ffffff;--light-grey:#f4f6fa;--mid-grey:#9ba6b8;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:'Source Sans 3',sans-serif;background:#060f22;color:#fff;min-height:100vh}
+
+/* NAV */
+nav{
+  position:sticky;top:0;z-index:100;
+  background:rgba(13,27,62,0.97);backdrop-filter:blur(12px);
+  border-bottom:2px solid var(--gold);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 32px;height:64px;
+}
+.nav-brand{
+  display:flex;align-items:center;gap:10px;
+  font-family:'Oswald';font-weight:700;font-size:1.05rem;
+  color:#fff;text-decoration:none;white-space:nowrap;
+}
+.nav-logo{width:42px;height:42px;border-radius:50%;border:2px solid var(--gold);overflow:hidden;}
+.nav-logo img{width:100%;height:100%;object-fit:cover}
+.back-btn{
+  display:flex;align-items:center;gap:8px;
+  background:rgba(245,166,35,.12);border:1.5px solid var(--gold);
+  color:var(--gold);font-family:'Oswald';font-weight:600;font-size:.85rem;letter-spacing:1px;
+  padding:8px 20px;border-radius:8px;text-decoration:none;
+  transition:all .25s;
+}
+.back-btn:hover{background:var(--gold);color:var(--navy)}
+
+/* HEADER */
+.gallery-header{
+  padding:56px 24px 40px;text-align:center;
+  background:linear-gradient(180deg,#0d1b3e 0%,#091428 100%);
+  border-bottom:1px solid rgba(255,255,255,.07);
+}
+.g-tag{font-family:'Oswald';font-size:.75rem;letter-spacing:3px;color:var(--gold);text-transform:uppercase;margin-bottom:10px}
+.g-title{font-family:'Bebas Neue';font-size:clamp(2.5rem,6vw,4rem);letter-spacing:1px;color:#fff;line-height:1}
+.g-title span{color:var(--gold)}
+.g-subtitle{font-size:1rem;color:var(--mid-grey);margin-top:12px}
+.g-count{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(245,166,35,.1);border:1px solid rgba(245,166,35,.2);
+  color:var(--gold);padding:5px 16px;border-radius:100px;
+  font-family:'Oswald';font-size:.8rem;letter-spacing:1px;margin-top:16px;
+}
+
+/* FILTER TABS */
+.filter-bar{
+  display:flex;gap:10px;justify-content:center;flex-wrap:wrap;
+  padding:28px 24px 0;max-width:800px;margin:0 auto;
+}
+.f-tab{
+  background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);
+  color:var(--mid-grey);font-family:'Oswald';font-size:.88rem;letter-spacing:1px;
+  padding:9px 22px;border-radius:100px;cursor:pointer;transition:all .2s;
+}
+.f-tab.active,.f-tab:hover{background:rgba(245,166,35,.15);border-color:var(--gold);color:var(--gold)}
+
+/* STATS BAR */
+.stats-bar{
+  display:flex;gap:0;justify-content:center;
+  max-width:600px;margin:28px auto 0;
+  background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.07);
+  border-radius:12px;overflow:hidden;
+}
+.stat-item{
+  flex:1;text-align:center;padding:14px 10px;
+  border-right:1px solid rgba(255,255,255,.07);
+}
+.stat-item:last-child{border-right:none}
+.stat-num{font-family:'Bebas Neue';font-size:1.8rem;color:var(--gold);line-height:1}
+.stat-label{font-family:'Oswald';font-size:.7rem;color:var(--mid-grey);letter-spacing:1px;margin-top:2px}
+
+/* GRID */
+.grid-wrap{
+  max-width:1280px;margin:0 auto;padding:36px 20px 60px;
+}
+.masonry{
+  columns:3;column-gap:14px;
+}
+.g-item{
+  break-inside:avoid;margin-bottom:14px;
+  border-radius:12px;overflow:hidden;position:relative;cursor:pointer;
+  background:#102244;display:block;
+}
+.g-item img{
+  width:100%;height:auto;display:block;
+  transition:transform .5s ease;
+}
+.g-item:hover img{transform:scale(1.04)}
+.g-overlay{
+  position:absolute;inset:0;
+  background:linear-gradient(180deg,transparent 40%,rgba(13,27,62,.92) 100%);
+  opacity:0;transition:opacity .3s;
+  display:flex;flex-direction:column;justify-content:flex-end;padding:18px;gap:6px;
+}
+.g-item:hover .g-overlay{opacity:1}
+.g-cat-tag{
+  font-family:'Oswald';font-size:.7rem;letter-spacing:1.5px;
+  color:var(--gold);background:rgba(245,166,35,.15);
+  border:1px solid rgba(245,166,35,.3);
+  padding:3px 10px;border-radius:100px;align-self:flex-start;
+}
+.g-caption{font-family:'Oswald';font-size:.9rem;color:#fff;letter-spacing:.3px}
+
+/* EMPTY STATE */
+.empty-state{
+  text-align:center;padding:80px 20px;display:none;
+}
+.empty-state .icon{font-size:3rem;margin-bottom:16px}
+.empty-state p{font-family:'Oswald';color:var(--mid-grey);letter-spacing:.5px}
+
+/* CTA BAR */
+.cta-bar{
+  background:linear-gradient(135deg,#102244,#0d1b3e);
+  border-top:1px solid rgba(255,255,255,.08);
+  text-align:center;padding:48px 24px;
+}
+.cta-bar h3{font-family:'Bebas Neue';font-size:2rem;color:#fff;margin-bottom:8px}
+.cta-bar p{color:var(--mid-grey);font-size:.95rem;margin-bottom:24px}
+.cta-btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn-gold{
+  background:var(--gold);color:var(--navy);
+  font-family:'Oswald';font-weight:700;font-size:.95rem;letter-spacing:1px;
+  padding:13px 32px;border-radius:8px;text-decoration:none;transition:all .25s;
+}
+.btn-gold:hover{background:#ffc107;transform:translateY(-2px)}
+.btn-ghost{
+  background:transparent;color:#fff;
+  font-family:'Oswald';font-weight:500;font-size:.95rem;letter-spacing:1px;
+  padding:12px 30px;border-radius:8px;border:2px solid rgba(255,255,255,.3);
+  text-decoration:none;transition:all .25s;
+}
+.btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.08)}
+
+/* LIGHTBOX */
+.lightbox{
+  display:none;position:fixed;inset:0;z-index:1000;
+  background:rgba(0,0,0,.93);backdrop-filter:blur(10px);
+  align-items:center;justify-content:center;
+}
+.lightbox.open{display:flex}
+.lb-inner{position:relative;max-width:92vw;max-height:92vh;display:flex;flex-direction:column;align-items:center}
+.lb-inner img{max-width:92vw;max-height:82vh;border-radius:10px;object-fit:contain;box-shadow:0 8px 60px rgba(0,0,0,.8)}
+.lb-close{
+  position:absolute;top:-48px;right:0;
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
+  color:#fff;font-size:1.3rem;cursor:pointer;
+  width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  transition:all .2s;
+}
+.lb-close:hover{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+.lb-caption{
+  text-align:center;margin-top:16px;font-family:'Oswald';
+  font-size:.95rem;color:var(--mid-grey);letter-spacing:.5px;
+}
+.lb-nav{
+  display:flex;gap:12px;margin-top:16px;
+}
+.lb-nav button{
+  background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);
+  color:#fff;font-family:'Oswald';font-size:.85rem;letter-spacing:1px;
+  padding:8px 20px;border-radius:6px;cursor:pointer;transition:all .2s;
+}
+.lb-nav button:hover{background:var(--gold);color:var(--navy);border-color:var(--gold)}
+
+/* WhatsApp float */
+.wa-float{
+  position:fixed;bottom:28px;right:28px;z-index:500;
+  filter:drop-shadow(0 4px 16px rgba(37,211,102,.5));
+  animation:waBounce 2.4s ease-in-out infinite;
+}
+.wa-btn{
+  width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(135deg,#25d366,#128c5e);
+  display:flex;align-items:center;justify-content:center;
+  text-decoration:none;
+}
+.wa-btn svg{width:28px;height:28px;fill:#fff}
+.wa-ping{position:absolute;top:-3px;right:-3px;width:14px;height:14px;border-radius:50%;background:#25d366}
+.wa-ping::after{content:'';position:absolute;inset:0;border-radius:50%;background:rgba(37,211,102,.6);animation:waPing 1.6s ease-out infinite}
+@keyframes waBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes waPing{0%{transform:scale(1);opacity:.8}100%{transform:scale(2.2);opacity:0}}
+
+@media(max-width:900px){.masonry{columns:2}}
+@media(max-width:540px){
+  .masonry{columns:1}
+  nav{padding:0 16px}
+  .nav-brand span{display:none}
+}
+
+/* ===== BACK TO TOP BUTTON ===== */
+.back-to-top{
+  position:fixed;bottom:28px;left:28px;z-index:1400;
+  width:52px;height:52px;border-radius:50%;
+  background:linear-gradient(135deg,#1a3a6e,#0d1b3e);
+  border:2px solid var(--gold);
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;opacity:0;visibility:hidden;
+  transform:translateY(20px);
+  transition:all .3s ease;
+  box-shadow:0 4px 20px rgba(0,0,0,.4);
+}
+.back-to-top.show{opacity:1;visibility:visible;transform:translateY(0)}
+.back-to-top:hover{
+  background:var(--gold);transform:translateY(-4px);
+  box-shadow:0 8px 28px rgba(245,166,35,.5);
+}
+.back-to-top svg{width:22px;height:22px;fill:var(--gold);transition:fill .25s}
+.back-to-top:hover svg{fill:var(--navy)}
+@media(max-width:700px){
+  .back-to-top{bottom:20px;left:16px;width:46px;height:46px}
+}
+
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <a class='nav-brand' href='/'>
+    <div class="nav-logo"><img src="/img/logo.jpg" alt="Trans Island Logistics Logo"/></div>
+    <span>Trans Island Logistics</span>
+  </a>
+  <a class='back-btn' href='/'>← Back to Site</a>
+</nav>
+
+<!-- HEADER -->
+<div class="gallery-header">
+  <p class="g-tag">Our Work in Action</p>
+  <h1 class="g-title">PHOTO <span>GALLERY</span></h1>
+  <p class="g-subtitle">Real jobs. Real trucks. Real results across St. Vincent & The Grenadines.</p>
+  <div class="g-count" id="gCount">11 Photos</div>
+
+  <div class="stats-bar">
+    <div class="stat-item"><div class="stat-num">4</div><div class="stat-label">Materials</div></div>
+    <div class="stat-item"><div class="stat-num">2</div><div class="stat-label">Waste</div></div>
+    <div class="stat-item"><div class="stat-num">5</div><div class="stat-label">Islands</div></div>
+  </div>
+</div>
+
+<!-- FILTER TABS -->
+<div class="filter-bar">
+  <button class="f-tab active" onclick="filter('all',this)">All Photos</button>
+  <button class="f-tab" onclick="filter('materials',this)">Building Materials</button>
+  <button class="f-tab" onclick="filter('garbage',this)">Waste Removal</button>
+  <button class="f-tab" onclick="filter('islands',this)">The Islands</button>
+</div>
+
+<!-- GRID -->
+<div class="grid-wrap">
+  <div class="masonry" id="grid">
+      <div class="g-item" data-cat="materials" data-idx="0" data-cap="Fleet ready at the yard" onclick="openLightbox(0)">
+        <img src="/img/8eac9b9d5a.jpg" alt="Fleet ready at the yard" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">MATERIALS</span>
+          <span class="g-caption">Fleet ready at the yard</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="materials" data-idx="1" data-cap="Scania loading on site" onclick="openLightbox(1)">
+        <img src="/img/0b357bbab7.jpg" alt="Scania loading on site" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">MATERIALS</span>
+          <span class="g-caption">Scania loading on site</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="islands" data-idx="2" data-cap="At the port — SVG coastline" onclick="openLightbox(2)">
+        <img src="/img/c0caf41eaf.jpg" alt="At the port — SVG coastline" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">ISLANDS</span>
+          <span class="g-caption">At the port — SVG coastline</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="islands" data-idx="3" data-cap="Fleet on island roads" onclick="openLightbox(3)">
+        <img src="/img/ef9a04ea18.jpg" alt="Fleet on island roads" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">ISLANDS</span>
+          <span class="g-caption">Fleet on island roads</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="materials" data-idx="4" data-cap="Blocks loaded — ready to ship" onclick="openLightbox(4)">
+        <img src="/img/f3a80139f7.jpg" alt="Blocks loaded — ready to ship" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">MATERIALS</span>
+          <span class="g-caption">Blocks loaded — ready to ship</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="garbage" data-idx="5" data-cap="Waste clearance in progress" onclick="openLightbox(5)">
+        <img src="/img/c2c9404a45.jpg" alt="Waste clearance in progress" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">GARBAGE</span>
+          <span class="g-caption">Waste clearance in progress</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="garbage" data-idx="6" data-cap="CAT excavator loading waste" onclick="openLightbox(6)">
+        <img src="/img/1761f88586.jpg" alt="CAT excavator loading waste" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">GARBAGE</span>
+          <span class="g-caption">CAT excavator loading waste</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="materials" data-idx="7" data-cap="Scania flatbed — blocks loaded" onclick="openLightbox(7)">
+        <img src="/img/0ea5072e23.jpg" alt="Scania flatbed — blocks loaded" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">MATERIALS</span>
+          <span class="g-caption">Scania flatbed — blocks loaded</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="islands" data-idx="8" data-cap="Truck at Kingstown Port" onclick="openLightbox(8)">
+        <img src="/img/ecb0540b1f.jpg" alt="Truck at Kingstown Port" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">ISLANDS</span>
+          <span class="g-caption">Truck at Kingstown Port</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="islands" data-idx="9" data-cap="Fleet staged in Kingstown" onclick="openLightbox(9)">
+        <img src="/img/2dd4f057d5.jpg" alt="Fleet staged in Kingstown" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">ISLANDS</span>
+          <span class="g-caption">Fleet staged in Kingstown</span>
+        </div>
+      </div>
+      <div class="g-item" data-cat="islands" data-idx="10" data-cap="DAF truck loading onto the inter-island ferry" onclick="openLightbox(10)">
+        <img src="/img/0162567e65.jpg" alt="DAF truck loading onto the inter-island ferry" loading="lazy"/>
+        <div class="g-overlay">
+          <span class="g-cat-tag">ISLANDS</span>
+          <span class="g-caption">DAF truck loading onto the inter-island ferry</span>
+        </div>
+      </div>
+  </div>
+  <div class="empty-state" id="emptyState">
+    <div class="icon">🔍</div>
+    <p>No photos in this category yet.</p>
+  </div>
+</div>
+
+<!-- CTA BAR -->
+<div class="cta-bar">
+  <h3>Ready to Work With Us?</h3>
+  <p>Building materials delivered or waste removed — one flat rate, island to island.</p>
+  <div class="cta-btns">
+    <a class='btn-gold' href='/#booking'>Book a Service</a>
+    <a href="https://wa.me/447557799046?text=Hello%20Trans%20Island%20Logistics!" target="_blank" class="btn-ghost">WhatsApp Us</a>
+  </div>
+</div>
+
+<!-- LIGHTBOX -->
+<div class="lightbox" id="lightbox" onclick="closeLB(event)">
+  <div class="lb-inner">
+    <button class="lb-close" onclick="closeLB()">✕</button>
+    <img id="lbImg" src="" alt=""/>
+    <p class="lb-caption" id="lbCap"></p>
+    <div class="lb-nav">
+      <button onclick="lbNav(-1)">← Prev</button>
+      <button onclick="lbNav(1)">Next →</button>
+    </div>
+  </div>
+</div>
+
+<!-- WhatsApp -->
+<a href="https://wa.me/447557799046" target="_blank" class="wa-float">
+  <div class="wa-btn">
+    <div class="wa-ping"></div>
+    <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.125.558 4.126 1.535 5.86L.057 23.622a.75.75 0 00.921.921l5.762-1.478A11.943 11.943 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 21.75a9.706 9.706 0 01-4.964-1.362l-.356-.213-3.688.946.963-3.594-.232-.37A9.709 9.709 0 012.25 12C2.25 6.615 6.615 2.25 12 2.25S21.75 6.615 21.75 12 17.385 21.75 12 21.75z"/></svg>
+  </div>
+</a>
+
+<script>
+// ── Build photo data from DOM ────────────────────────────────────────────────
+let allItems = Array.from(document.querySelectorAll('.g-item'));
+let photoData = allItems.map(el => ({
+  src: el.querySelector('img').src,
+  cap: el.dataset.cap,
+  cat: el.dataset.cat
+}));
+let currentIdx = 0;
+let activeFilter = 'all';
+
+// ── Filter ──────────────────────────────────────────────────────────────────
+function filter(cat, btn) {
+  activeFilter = cat;
+  document.querySelectorAll('.f-tab').forEach(t => t.classList.remove('active'));
+  btn.classList.add('active');
+  let visible = 0;
+  allItems.forEach(item => {
+    const show = cat === 'all' || item.dataset.cat === cat;
+    item.style.display = show ? 'block' : 'none';
+    if (show) visible++;
+  });
+  document.getElementById('emptyState').style.display = visible === 0 ? 'block' : 'none';
+}
+
+// ── Lightbox (index-based) ────────────────────────────────────────────────────
+function getVisibleIndices() {
+  return photoData
+    .map((p, i) => i)
+    .filter(i => activeFilter === 'all' || photoData[i].cat === activeFilter);
+}
+
+function openLightbox(idx) {
+  currentIdx = idx;
+  showPhoto();
+  document.getElementById('lightbox').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function showPhoto() {
+  document.getElementById('lbImg').src = photoData[currentIdx].src;
+  document.getElementById('lbCap').textContent = photoData[currentIdx].cap;
+}
+
+function lbNav(dir) {
+  const visible = getVisibleIndices();
+  let pos = visible.indexOf(currentIdx);
+  pos = (pos + dir + visible.length) % visible.length;
+  currentIdx = visible[pos];
+  showPhoto();
+}
+
+function closeLB(e) {
+  if (!e || e.target === document.getElementById('lightbox') || e.target.classList.contains('lb-close')) {
+    document.getElementById('lightbox').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+}
+
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lightbox').classList.contains('open')) return;
+  if (e.key === 'Escape') closeLB({target: document.getElementById('lightbox')});
+  if (e.key === 'ArrowRight') lbNav(1);
+  if (e.key === 'ArrowLeft') lbNav(-1);
+});
+
+// ── Photos managed in the TIL Ops app. If they cannot be loaded, the photos above stay. ──
+(function(){
+  const CAT = { materials: 'MATERIALS', garbage: 'WASTE', islands: 'ISLANDS' };
+  const esc = t => String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ctl = window.AbortController ? new AbortController() : null; setTimeout(() => ctl && ctl.abort(), 6000);
+  fetch('https://tilops.netlify.app/site/content', { signal: ctl ? ctl.signal : undefined }).then(r => { if (!r.ok) throw 0; return r.json(); }).then(d => {
+    const list = (d.gallery || []).filter(x => x.img); if (!list.length) return;
+    document.getElementById('grid').innerHTML = list.map((x, i) => '<div class="g-item" data-cat="' + esc(x.cat) + '" data-idx="' + i + '" data-cap="' + esc(x.cap) + '" onclick="openLightbox(' + i + ')"><img src="' + esc(x.img) + '" alt="' + esc(x.cap) + '" loading="lazy"/><div class="g-overlay"><span class="g-cat-tag">' + (CAT[x.cat] || '') + '</span><span class="g-caption">' + esc(x.cap) + '</span></div></div>').join('');
+    allItems = Array.from(document.querySelectorAll('.g-item'));
+    photoData = allItems.map(el => ({ src: el.querySelector('img').src, cap: el.dataset.cap, cat: el.dataset.cat }));
+    document.getElementById('gCount').innerHTML = '' + list.length + ' Photos';
+    const n = c => list.filter(x => x.cat === c).length, nums = document.querySelectorAll('.stats-bar .stat-num');
+    if (nums.length === 3) { nums[0].textContent = n('materials'); nums[1].textContent = n('garbage'); nums[2].textContent = n('islands'); }
+    const active = document.querySelector('.f-tab.active'); if (active && activeFilter !== 'all') filter(activeFilter, active);
+  }).catch(() => {});
+})();
+</script>
+
+<!-- BACK TO TOP -->
+<button class="back-to-top" id="backToTop" onclick="scrollToTop()" title="Back to top" aria-label="Back to top">
+  <svg viewBox="0 0 24 24"><path d="M12 4l-8 8h5v8h6v-8h5z"/></svg>
+</button>
+
+<script>
+
+// ── Back to Top ──────────────────────────────────────────────────────────────
+function scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});}
+window.addEventListener('scroll',function(){
+  var btn=document.getElementById('backToTop');
+  if(btn){
+    if(window.scrollY>400){btn.classList.add('show');}
+    else{btn.classList.remove('show');}
+  }
+});
+
+</script>
+</body>
+</html>
