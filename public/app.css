@@ -14,11 +14,11 @@
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--body); }
-/* iOS 26 paints its own band behind the status bar using the page colour. Give it navy so it matches the header. */
-html { background: var(--navy); }
-body { min-height: 100vh; min-height: 100dvh; }
+/* iOS 26 tints the status bar, and the shadow it draws when the screen changes, from the html and body colour.
+   Both are navy so that band always matches the header; the light page colour sits on #root instead. */
+html, body { background: var(--navy); }
+#root { background: var(--bg); min-height: 100vh; min-height: 100dvh; padding-bottom: calc(76px + var(--bottom)); }
 .sb-fill { position: fixed; top: 0; left: 0; right: 0; height: max(var(--top), 2px); background: var(--navy); z-index: 60; pointer-events: none; }
-body { padding-bottom: calc(76px + var(--bottom)); }
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--ocean); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -1018,3 +1018,4 @@ body.pv-open { overflow: hidden; }
 .thr { padding-bottom: 230px; }
 .msg-push { display: flex; align-items: center; gap: 12px; background: var(--gold-soft, #fdf3e1); border: 1px solid var(--gold); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
 .msg-push > .gi-inline { width: 22px; height: 22px; color: #8a5a00; margin: 0; flex: none; } .msg-push div { flex: 1; display: flex; flex-direction: column; } .msg-push span { font-size: .82rem; color: var(--muted); }
+#root:has(> .auth) { padding-bottom: 0; background: var(--navy); }
