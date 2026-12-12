@@ -18,7 +18,7 @@ html, body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.4
    Both are navy so that band always matches the header; the light page colour sits on #root instead. */
 html, body { background: var(--navy); }
 #root { background: var(--bg); min-height: 100vh; min-height: 100dvh; padding-bottom: calc(76px + var(--bottom)); }
-.sb-fill { position: fixed; top: 0; left: 0; right: 0; height: max(var(--top), 2px); background: var(--navy); z-index: 60; pointer-events: none; }
+/* iOS 26 blurs the top of home-screen apps unless an opaque fixed or sticky bar owns the top edge: the sticky header does (solid colour, no backdrop blur). */
 button, input, select, textarea { font: inherit; color: inherit; }
 a { color: var(--ocean); }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
