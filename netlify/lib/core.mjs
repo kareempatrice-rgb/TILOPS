@@ -259,33 +259,42 @@ function webIsland(text) {
   const hit = WEB_ISLANDS.find(names => names.some(n => new RegExp('[^a-z]' + n.toLowerCase().replace(/ /g, '\\s+') + '[^a-z]').test(t)));
   return hit ? hit[0] : '';
 }
+const WEB_WORK = ['Building Materials', 'Waste/Garbage Removal', 'Household Items', 'General Freight', 'Other'];
+const WEB_LOADS = ['Sand', 'Rabacca', 'Stone', 'Premix', 'Top Soil', 'Blocks', 'Cement', 'Steel', 'Lumber', 'Garbage', 'Household items', 'Other'];
 export function webBooking(db, input) {
   const f = input || {};
   const first = str(f.firstName, 50), last = str(f.lastName, 50), phone = str(f.phone, 40), email = str(f.email, 120);
   const pickup = str(f.pickup, 120), delivery = str(f.delivery, 120), size = str(f.cargoSize, 80), desc = str(f.cargoDescription, 800);
-  const waste = /waste|garbage/i.test(String(f.service || ''));
-  if (!first || !phone || !pickup || !delivery || !desc) throw new AppError('Please fill in your name, phone, pickup, delivery and cargo description.');
+  const loads = (Array.isArray(f.loads) ? f.loads : []).map(x => str(x, 30)).filter(x => WEB_LOADS.includes(x)).slice(0, 12);
+  const waste = /waste|garbage/i.test(String(f.service || '')) || loads.includes('Garbage');
+  // Which way the truck goes: the form says so directly; older forms only said "waste".
+  const inbound = f.direction === 'in' ? true : f.direction === 'out' ? false : waste;
+  const category = WEB_WORK.includes(f.category) ? f.category : (waste ? 'Waste/Garbage Removal' : 'Building Materials');
+  if (!first || !phone || !pickup || !delivery || (!desc && !loads.length)) throw new AppError('Please fill in your name, phone, where we are going and what we are moving.');
   if (!/\d{5,}/.test(phone.replace(/[^\d]/g, ''))) throw new AppError('Please enter a valid phone number.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new AppError('Please enter a valid email address.');
   const day = str(f.preferredDate, 10), t = svgDay();
   if (!ISO.test(day) || day < addDays(t, -1) || day > addDays(t, 400)) throw new AppError('Please choose a preferred date from today onwards.');
-  const island = waste ? webIsland(pickup) : webIsland(delivery);
-  const route = island ? (waste ? island + ' \u2192 SVG' : 'SVG \u2192 ' + island) : '';
+  const island = inbound ? webIsland(pickup) : webIsland(delivery);
+  const route = island ? (inbound ? island + ' → SVG' : 'SVG → ' + island) : '';
   const ref = 'TIL-W' + String(Date.now()).slice(-5) + crypto.randomBytes(1).toString('hex').toUpperCase();
   const name = (first + ' ' + last).trim();
+  // The load field matches the invoice's load list when the customer picked one thing.
+  const load = loads.length === 1 ? loads[0] : loads.length ? loads.join(', ') : '';
+  const what = [loads.join(', '), desc].filter(Boolean).join(' · ');
   const b = { id: newId('b'), status: 'Tentative', reportedBy: '', source: 'website', webRef: ref, email,
-    date: day, time: '', truck: 'DAF Truck 1', route, client: name, phone, load: size, title: waste ? 'Waste removal' : 'Building materials', sailing: '',
-    category: waste ? 'Waste/Garbage Removal' : 'Building Materials', price: 0, qty: 1, costs: COST_KEYS.reduce((o, k) => { o[k] = 0; return o; }, {}), driverId: '',
-    notes: ['Website booking ' + ref, 'Service: ' + (waste ? 'Waste removal (Grenadines to SVG)' : 'Building materials (SVG to Grenadines)'), 'Pickup: ' + pickup, 'Delivery: ' + delivery,
-      size ? 'Cargo size: ' + size : '', 'Cargo: ' + desc, email ? 'Email: ' + email : ''].filter(Boolean).join('\n') };
+    date: day, time: '', truck: 'DAF Truck 1', route, client: name, phone, load, title: category, sailing: '',
+    category, price: 0, qty: 1, costs: COST_KEYS.reduce((o, k) => { o[k] = 0; return o; }, {}), driverId: '',
+    notes: ['Website booking ' + ref, 'Type of work: ' + category + (inbound ? ' (Grenadines to SVG)' : ' (SVG to Grenadines)'), 'Pickup: ' + pickup, 'Delivery: ' + delivery,
+      loads.length ? 'Load: ' + loads.join(', ') : '', size ? 'Load size: ' + size : '', desc ? 'Details: ' + desc : '', email ? 'Email: ' + email : ''].filter(Boolean).join('\n') };
   const sys = { id: 'website', name: 'Website', role: 'owner' };
   stamp(b, sys, true);
   db.bookings.push(b);
   audit(db, sys, 'Booking request from the website: ' + name, day, { kind: 'booking', id: b.id });
   inboxAdd(db, { kind: 'website', key: 'web:' + b.id, bookingId: b.id, phone, email, title: 'Website booking: ' + name,
-    sub: shortDate(day) + ' · ' + (waste ? 'Waste removal' : 'Building materials') + ' · ref ' + ref,
-    lines: [['Preferred date', shortDate(day)], ['Pickup', pickup], ['Delivery', delivery]].concat(size ? [['Cargo size', size]] : []).concat([['Cargo', desc], ['Phone', phone]]).concat(email ? [['Email', email]] : []) });
-  return { id: b.id, ref, name, day, waste };
+    sub: shortDate(day) + ' · ' + category + ' · ref ' + ref,
+    lines: [['Preferred date', shortDate(day)], ['Pickup', pickup], ['Delivery', delivery], ['Moving', what]].concat(size ? [['Load size', size]] : []).concat([['Phone', phone]]).concat(email ? [['Email', email]] : []) });
+  return { id: b.id, ref, name, day, waste: category, label: category };
 }
 function bookingLine(db, b) {
   const r = (db.settings.routeRates || []).find(x => x.route === b.route), costs = Object.assign({}, b.costs || {});

@@ -135,7 +135,7 @@ export function trackBooking(db, ref) {
   if (!/^TIL-W[0-9A-F]{5,9}$/.test(r)) throw new AppError('Enter the reference from your booking confirmation, for example TIL-W12345AB.');
   const b = db.bookings.find(x => x.webRef === r);
   if (!b) throw new AppError('We could not find that reference. Check it and try again, or contact us on WhatsApp.', 404);
-  const service = /waste|garbage/i.test(b.category || '') ? 'Waste removal' : 'Building materials';
+  const service = b.category || 'Transport';
   const steps = [['received', 'Request received'], ['confirmed', 'Confirmed'], ['delivered', 'Delivered']];
   const st = b.status === 'Cancelled' ? 'cancelled' : b.status === 'Tentative' ? 'received' : b.status === 'Booked' ? 'confirmed' : 'delivered';
   const msg = { received: 'Thank you. We have your request and will confirm the date with you shortly.', confirmed: 'Your job is confirmed for ' + longDate(b.date) + '.',
