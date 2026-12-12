@@ -310,7 +310,7 @@ var REPORT_VIEWS = ['opcosts', 'insights', 'cashflow', 'yearend', 'loads', 'mont
 
 function shell() {
   $('root').innerHTML =
-    '<header class="topbar"><div class="row"><button class="back hidden" id="back" aria-label="Back">‹</button><img src="/logo.jpg" alt="">' +
+    '<header class="topbar"><div class="row"><button class="back hidden" id="back" aria-label="Back">‹</button><img src="/logo-round.jpg" alt="">' +
     '<h1 id="title"></h1><button class="eye-btn hidden" id="eyeBtn" aria-label="Hide amounts" aria-pressed="false"></button><button class="who" id="who" aria-label="Menu" aria-haspopup="true"><span id="whoName"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div></header><main id="view"></main>' +
     '<nav class="tabbar" aria-label="Sections">' +
     (isDriver()
@@ -438,7 +438,7 @@ function render() {
 function skeletonScreen() {
   var blk = function (w, h, mt) { return '<div class="sk" style="width:' + w + ';height:' + h + 'px;margin-top:' + (mt || 0) + 'px"></div>'; };
   var card = function () { return '<div class="card">' + blk('38%', 11) + blk('62%', 26, 10) + blk('84%', 11, 10) + '</div>'; };
-  $('root').innerHTML = '<header class="topbar"><div class="row"><img src="/logo.jpg" alt=""><h1>&nbsp;</h1></div></header>' +
+  $('root').innerHTML = '<header class="topbar"><div class="row"><img src="/logo-round.jpg" alt=""><h1>&nbsp;</h1></div></header>' +
     '<main class="sk-main" aria-busy="true" aria-label="Loading">' + card() + card() + card() + '<div class="card">' + blk('50%', 12) + blk('100%', 120, 12) + '</div></main>';
 }
 function start() {

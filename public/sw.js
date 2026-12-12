@@ -1,7 +1,7 @@
 // Keeps the app's screens on the phone so it opens without signal.
 // Records always come from the server; they are never cached here.
-const CACHE = 'til-shell-v75';
-const SHELL = ['/', '/index.html', '/calc.js', '/app.js', '/app.css', '/logo.jpg', '/logo-soft.png', '/manifest.webmanifest', '/apple-touch-icon.png',
+const CACHE = 'til-shell-v76';
+const SHELL = ['/', '/index.html', '/calc.js', '/app.js', '/app.css', '/logo.jpg', '/logo-round.jpg', '/logo-soft.png', '/manifest.webmanifest', '/apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js', 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'til-open').map(k => caches.delete(k)))).then(() => self.clients.claim())); });

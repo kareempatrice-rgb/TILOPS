@@ -34,7 +34,7 @@ h2 { font-size: 1.2rem; font-weight: 600; margin: 0 0 10px; letter-spacing: .01e
 /* Header */
 .topbar { background: var(--navy); color: #fff; padding: calc(10px + var(--top)) 16px 12px; position: sticky; top: 0; z-index: 20; border-bottom: 3px solid var(--gold); }
 .topbar .row { display: flex; align-items: center; gap: 12px; max-width: 980px; margin: 0 auto; }
-.topbar img { width: 38px; height: 38px; border-radius: 8px; }
+.topbar img { width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--gold); object-fit: cover; flex: none; }
 .topbar h1 { margin: 0; font-size: 1.3rem; font-weight: 600; letter-spacing: .02em; flex: 1; }
 .topbar .back { background: none; border: 0; color: #fff; font-size: 1.6rem; line-height: 1; padding: 0 6px 0 0; cursor: pointer; }
 .topbar .who { font-size: .82rem; color: #b9c4dc; }
