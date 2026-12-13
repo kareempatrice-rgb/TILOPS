@@ -120,8 +120,9 @@ Object.assign(actions, {
     website(db).rating = r; db.website.updated = nowIso(); return {};
   },
   /** Customer emails: the review request after each job, and an optional online payment link. */
-  saveCustomerMail(db, user, { reviews, payLink }) {
+  saveCustomerMail(db, user, { reviews, payLink, statements }) {
     adminOnly(user);
+    if (statements) db.settings.statements = { on: !!statements.on };
     if (reviews) {
       const url = str(reviews.url, 300);
       if (url && !/^https:\/\/[^\s]+$/.test(url)) throw new AppError('The review link should start with https://');

@@ -251,8 +251,25 @@ export default async (req) => {
       const { reviewEmail, placeIdFor, reviewSettings } = await import('../lib/customer-mail.mjs');
       const job = { date: new Date(Date.now() - 4 * 3600000 - 86400000).toISOString().slice(0, 10), route: 'SVG → Union Island', load: 'Blocks' };
       const m = reviewEmail(db, { name: user.name || 'Kareem' }, job, await placeIdFor(reviewSettings(db.settings).url));
-      await sendMail({ to: mailFrom(), fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text });
-      return json({ ok: true, result: { to: mailFrom() } });
+      await sendMail({ to: db.settings.email || mailFrom(), customer: true, fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text });
+      return json({ ok: true, result: { to: db.settings.email || mailFrom() } });
+    }
+    if (action === 'sendStatementNow' || action === 'sendSampleStatement') {
+      if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
+      const M = await import('../lib/mail.mjs');
+      if (!M.businessMailConfigured()) throw new AppError('The business email is not set up yet. Statements only go out from the business address, never a personal Gmail.');
+      const S = await import('../lib/statements.mjs');
+      let { db } = await readDb();
+      const sample = action === 'sendSampleStatement';
+      const pick = sample ? (body.clientId ? db.clients.find(c => c.id === body.clientId) : (S.pickStatements(db)[0] || {}).client) : db.clients.find(c => c.id === body.clientId);
+      if (!pick) throw new AppError(sample ? 'No customer owes anything right now, so there is nothing to show in a sample.' : 'That customer no longer exists.');
+      if (S.statementData(db, pick).balance <= 0.009) throw new AppError(pick.name + ' has nothing outstanding, so there is no statement to send.');
+      if (!sample && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(pick.email || '').trim())) throw new AppError('Add an email address for ' + pick.name + ' first.');
+      if (!pick.portalKey) ({ db } = await mutate(d => { const c = d.clients.find(x => x.id === pick.id); if (c) S.ensurePortalKey(c); }));
+      const c = db.clients.find(x => x.id === pick.id), to = sample ? (db.settings.email || mailFrom()) : '';
+      const r = await S.sendStatement(db, c, { to, sample, logo: await logoDataUrl() });
+      if (!sample) ({ db } = await mutate(d => S.recordStatements(d, [r], user.name)));
+      return json({ ok: true, result: { to: to || c.email, name: c.name }, data: clientView(db, db.users.find(u => u.id === user.id)) });
     }
     if (action === 'webPhoto') {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
@@ -325,7 +342,8 @@ export default async (req) => {
     }
 
     // ---- email: backups and year-end pack (Developer only, except downloading the pack) ----
-    if (action === 'emailStatus') return json({ ok: true, configured: mailConfigured(), from: ['owner', 'member', 'admin'].includes(user.role) ? mailFrom() : '' });
+    if (action === 'emailStatus') { const M = await import('../lib/mail.mjs'), staff = ['owner', 'member', 'admin'].includes(user.role);
+      return json({ ok: true, configured: mailConfigured(), from: staff ? mailFrom() : '', business: M.businessMailConfigured(), businessFrom: staff ? M.businessFrom() : '' }); }
     if (action === 'backupStatus') { if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403); return json({ ok: true, drive: driveConfigured(), email: mailConfigured() }); }
     if (['sendTestEmail', 'sendYearEnd', 'sendBackupNow'].includes(action)) {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
@@ -358,10 +376,10 @@ export default async (req) => {
       if (action === 'inboxEmail') {
         const it = (current.inbox || []).find(x => x.id === body.id);
         if (!it || it.kind !== 'collect') throw new AppError('That reminder is no longer in the Inbox.');
-        if (!mailConfigured()) throw new AppError('Email is not set up yet.');
+        if (!mailConfigured() && !(await import('../lib/mail.mjs')).businessMailConfigured()) throw new AppError('Email is not set up yet.');
         const to = String(body.to || it.email || '').trim();
         if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) throw new AppError('Add the customer\'s email address first.');
-        await sendMail({ to, subject: 'Payment reminder from ' + current.settings.businessName, text: String(body.message || it.message).slice(0, 4000) });
+        await sendMail({ to, customer: true, replyTo: current.settings.email || undefined, subject: 'Payment reminder from ' + current.settings.businessName, text: String(body.message || it.message).slice(0, 4000) });
         const { db } = await mutate(d => { const me = d.users.find(u => u.id === user.id); const i2 = (d.inbox || []).find(x => x.id === it.id); if (i2) i2.message = String(body.message || it.message).slice(0, 4000); return actions.inboxDecide(d, me, { id: it.id, decision: 'approve', edits: { channel: 'email' } }); });
         return json({ ok: true, data: clientView(db, db.users.find(u => u.id === user.id)) });
       }

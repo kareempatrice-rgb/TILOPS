@@ -3,7 +3,7 @@
 import { getStore } from '@netlify/blobs';
 import { emptyDb, normalise, actions, apMode, AppError } from '../lib/core.mjs';
 import { makeBrief, draftCollections, svgToday, svgHour } from '../lib/autopilot.mjs';
-import { mailConfigured, sendMail } from '../lib/mail.mjs';
+import { mailConfigured, businessMailConfigured, sendMail } from '../lib/mail.mjs';
 import { sendToSubs } from '../lib/push.mjs';
 
 const store = () => getStore({ name: 'til-data', consistency: 'strong' });
@@ -34,10 +34,10 @@ export default async () => {
   // Collections, once a day at the same time
   if (apMode(db, 'collect') !== 'off' && due && db.settings.lastCollect !== t) {
     const { result: items } = await mutate(d => { d.settings.lastCollect = t; return draftCollections(d); });
-    if (apMode(db, 'collect') === 'auto' && mailConfigured()) {
+    if (apMode(db, 'collect') === 'auto' && (mailConfigured() || businessMailConfigured())) {
       for (const it of items.filter(x => x.email)) {
         try {
-          await sendMail({ to: it.email, subject: 'Payment reminder from ' + db.settings.businessName, text: it.message });
+          await sendMail({ to: it.email, customer: true, replyTo: db.settings.email || undefined, subject: 'Payment reminder from ' + db.settings.businessName, text: it.message });
           await mutate(d => { const owner = d.users.find(u => u.role === 'owner') || d.users[0]; actions.inboxDecide(d, Object.assign({}, owner, { name: 'Autopilot' }), { id: it.id, decision: 'approve', edits: { channel: 'email' } }); });
         } catch (e) { console.error('auto reminder', e.message); }
       }

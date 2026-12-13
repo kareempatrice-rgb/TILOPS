@@ -3,13 +3,13 @@
 // has turned customer emails off for them.
 import { getStore } from '@netlify/blobs';
 import { normalise } from '../lib/core.mjs';
-import { mailConfigured, sendMail } from '../lib/mail.mjs';
+import { mailConfigured, businessMailConfigured, sendMail } from '../lib/mail.mjs';
 import { pickReviewAsks, reviewEmail, placeIdFor, reviewSettings } from '../lib/customer-mail.mjs';
 
 const store = () => getStore({ name: 'til-data', consistency: 'strong' });
 
 export default async () => {
-  if (!mailConfigured()) return new Response('Email is not set up.');
+  if (!(mailConfigured() || businessMailConfigured())) return new Response('Email is not set up.');
   const res = await store().getWithMetadata('db', { type: 'json' });
   if (!res) return new Response('No data.');
   const db = normalise(res.data);
@@ -20,7 +20,7 @@ export default async () => {
   for (const a of asks) {
     try {
       const m = reviewEmail(db, a.client, a.job, placeId);
-      await sendMail({ to: String(a.client.email).trim(), fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: m.subject, html: m.html, text: m.text });
+      await sendMail({ to: String(a.client.email).trim(), customer: true, fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: m.subject, html: m.html, text: m.text });
       sent.push({ clientId: a.client.id, name: a.client.name, invoiceId: a.inv.id, date: a.job.date, at: today });
     } catch (e) { console.error('review email', a.client.name, e.message); }
   }

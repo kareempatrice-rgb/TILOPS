@@ -1600,6 +1600,7 @@ export function clientView(db, user) {
     inbox: ['owner', 'member', 'admin'].includes(user.role) ? liveInbox(db).concat((db.inbox || []).filter(x => x.status !== 'open').slice(0, 30)) : [],
     brief: ['owner', 'member', 'admin'].includes(user.role) ? (db.brief || null) : null,
     website: ['owner', 'member', 'admin'].includes(user.role) ? (db.website || null) : null,
-    reviewAsks: ['owner', 'member', 'admin'].includes(user.role) ? (db.reviewAsks || []).slice(-20) : []
+    reviewAsks: ['owner', 'member', 'admin'].includes(user.role) ? (db.reviewAsks || []).slice(-20) : [],
+    statementLog: ['owner', 'member', 'admin'].includes(user.role) ? (db.statementLog || []).slice(-80) : []
   };
 }

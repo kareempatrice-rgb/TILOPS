@@ -1142,3 +1142,19 @@ label.f > span { font-weight: 500; }
 /* headings that sit between cards */
 #view > h3.rep-h, #view h3.rep-h.out { display: flex; align-items: center; gap: 9px; color: var(--ink); }
 #view > h3.rep-h::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--gold); flex: none; }
+
+/* Monthly statements */
+.st-from { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: .9rem; padding: 10px 12px; border-radius: 10px; margin-bottom: 12px; background: var(--bg); color: var(--ink); }
+.st-from.ok { background: var(--green-soft); color: var(--green); } .st-from.bad { background: var(--danger-soft); color: var(--danger); }
+.st-from b { color: inherit; }
+.st-next { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.st-next div { background: var(--bg); border-radius: 12px; padding: 10px; min-width: 0; }
+.st-next span { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.st-next b { font: 600 1.05rem var(--display); color: var(--ink); white-space: nowrap; }
+.st-list .a { text-align: right; }
+.st-skip { color: var(--muted); } .st-skip b { color: var(--ink); }
+.st-log { margin-top: 14px; border-top: 1px solid var(--rule); padding-top: 10px; font-size: .86rem; }
+.st-log > b { display: block; color: var(--ink); margin-bottom: 4px; }
+.st-log div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; color: var(--ink); } .st-log div span:last-child { color: var(--muted); white-space: nowrap; }
+.st-cu { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; background: var(--bg); border-radius: 10px; font-size: .86rem; color: var(--ink); }
+.st-cu .btn { flex: none; white-space: nowrap; }

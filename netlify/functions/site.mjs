@@ -11,7 +11,7 @@ import { emptyDb, normalise, AppError } from '../lib/core.mjs';
 import { publicContent, isWebsitePhoto, trackBooking, clientByKey, account, SITE } from '../lib/site.mjs';
 import { buildInvoicePdf } from '../lib/invoicepdf.mjs';
 import { logoDataUrl } from '../lib/reports.mjs';
-import { mailConfigured, sendMail } from '../lib/mail.mjs';
+import { mailConfigured, businessMailConfigured, sendMail } from '../lib/mail.mjs';
 import { brandedEmail } from '../lib/customer-mail.mjs';
 
 const ALLOWED = [SITE, 'https://www.tranislandlogistics.com'];
@@ -93,7 +93,7 @@ export default async (req, context) => {
       const done = reply(origin, 200, { ok: true, message: 'If that email address is on your customer account, a link is on its way. Check your inbox in a minute or two.' });
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply(origin, 400, { ok: false, error: 'Enter a valid email address.' });
       if (!(await allowed(ip, 'link', 3))) return done;
-      if (!mailConfigured()) return done;
+      if (!(mailConfigured() || businessMailConfigured())) return done;
       const { db: d0 } = await readDb();
       if (!d0.clients.some(c => String(c.email || '').trim().toLowerCase() === email)) return done;
       const { result: c } = await mutate(d => { const c = d.clients.find(x => String(x.email || '').trim().toLowerCase() === email); if (c && !c.portalKey) { c.portalKey = crypto.randomBytes(18).toString('base64url'); c.portalSince = new Date().toISOString(); } return c ? { name: c.name, key: c.portalKey } : null; });
@@ -103,7 +103,7 @@ export default async (req, context) => {
         const html = brandedEmail({ business: s, preheader: 'Your invoices, payments and balance in one place.', kicker: 'Your account', title: 'Hello ' + String(c.name).split(' ')[0] + ', here is your account',
           paragraphs: ['This private link shows your invoices, what has been paid and any balance, and lets you download each invoice whenever you need it.', 'Keep it to yourself: anyone with the link can see your account.'],
           button: { text: 'Open my account', url }, signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>' });
-        await sendMail({ to: email, fromName: 'Trans Island Logistics', replyTo: s.email || undefined, subject: 'Your account with ' + s.businessName, html,
+        await sendMail({ to: email, customer: true, fromName: 'Trans Island Logistics', replyTo: s.email || undefined, subject: 'Your account with ' + s.businessName, html,
           text: 'Hello ' + c.name + ',\n\nHere is the private link to your account with ' + s.businessName + '. It shows your invoices, what has been paid and any balance, and lets you download each invoice.\n\n' + url + '\n\nKeep this link to yourself: anyone with it can see your account.\n\nThank you,\n' + s.businessName + '\n' + (s.phone || '') });
       }
       return done;

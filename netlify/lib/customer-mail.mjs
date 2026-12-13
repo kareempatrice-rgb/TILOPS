@@ -11,7 +11,7 @@ const svgDay = () => new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 1
 function addDays(iso, n) { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); }
 
 /** A complete branded HTML email. Plain tables and inline styles, so it looks right in Gmail, Outlook and Apple Mail. */
-export function brandedEmail({ preheader, kicker, title, paragraphs, button, secondary, signoff, business }) {
+export function brandedEmail({ preheader, kicker, title, paragraphs, extra, button, secondary, signoff, business }) {
   const b = business || {};
   const p = (paragraphs || []).map(x => '<p style="margin:0 0 16px;font:16px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '">' + x + '</p>').join('');
   const btn = button ? '<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 22px"><tr><td style="background:' + GOLD + ';border-radius:8px">' +
@@ -33,7 +33,7 @@ export function brandedEmail({ preheader, kicker, title, paragraphs, button, sec
     '<tr><td style="padding:34px 36px 12px">' +
     (kicker ? '<p style="margin:0 0 10px;font:bold 12px Helvetica,Arial,sans-serif;letter-spacing:3px;color:#b77a0f;text-transform:uppercase">' + esc(kicker) + '</p>' : '') +
     '<h1 style="margin:0 0 20px;font:bold 30px/1.2 Georgia,\'Times New Roman\',serif;color:' + NAVY + '">' + esc(title) + '</h1>' +
-    p + btn + sec +
+    p + (extra || '') + btn + sec +
     (signoff ? '<p style="margin:8px 0 0;font:16px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '">' + signoff + '</p>' : '') +
     '</td></tr>' +
     // footer
@@ -102,4 +102,78 @@ export function pickReviewAsks(db, today) {
     seen[c.id] = true; out.push({ client: c, inv, job });
   });
   return out;
+}
+
+
+// ---------------- monthly statements ----------------
+const f2 = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
+export const fullDate = d => d ? longDate(d) + ' ' + d.slice(0, 4) : '';
+const validEmail = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim());
+
+export function statementSettings(s) { const r = (s && s.statements) || {}; return { on: r.on !== false, day: 1 }; }
+
+/** Everything a customer owes today: each open invoice, what is overdue, and how old the debt is. */
+export function statementData(db, client, today) {
+  const t = today || svgDay();
+  const open = Calc.liveInvoices(db).filter(i => i.clientId === client.id && Calc.invBalance(i) > 0.009)
+    .sort((a, b) => (a.issueDate < b.issueDate ? -1 : a.issueDate > b.issueDate ? 1 : a.no - b.no))
+    .map(i => { const late = i.dueDate && i.dueDate < t ? daysBetween(i.dueDate, t) : 0;
+      return { id: i.id, no: i.no, ref: '#' + String(i.no).padStart(3, '0'), date: i.issueDate, due: i.dueDate || '', total: Calc.invTotal(i), paid: Calc.invPaid(i), balance: Calc.invBalance(i), late,
+        jobs: Array.from(new Set((i.lines || []).map(l => l.route ? l.route.replace(/\s*→\s*/, ' to ') : (l.title || '')).filter(Boolean))).slice(0, 2).join('; ') }; });
+  const sum = f => Math.round(open.reduce((a, r) => a + f(r), 0) * 100) / 100;
+  const aging = [['Not yet due', r => !r.late], ['1 to 30 days late', r => r.late >= 1 && r.late <= 30], ['31 to 60 days late', r => r.late > 30 && r.late <= 60], ['61 to 90 days late', r => r.late > 60 && r.late <= 90], ['Over 90 days late', r => r.late > 90]]
+    .map(([label, f]) => ({ label, amount: sum(r => f(r) ? r.balance : 0) }));
+  const lastPay = Calc.liveInvoices(db).filter(i => i.clientId === client.id).reduce((a, i) => (i.payments || []).reduce((b, p) => (!b || p.date > b.date ? p : b), a), null);
+  return { today: t, open, balance: sum(r => r.balance), overdue: sum(r => r.late ? r.balance : 0), overdueCount: open.filter(r => r.late).length, aging, lastPayment: lastPay ? { date: lastPay.date, amount: lastPay.amount } : null };
+}
+
+/** Customers who get a statement: an open balance, a valid email address, and automatic emails not turned off for them. */
+export function pickStatements(db, today) {
+  return (db.clients || []).filter(c => !c.merged && !c.noCustomerEmails && validEmail(c.email))
+    .map(c => ({ client: c, data: statementData(db, c, today) })).filter(x => x.data.balance > 0.009)
+    .sort((a, b) => b.data.balance - a.data.balance);
+}
+
+/** The branded statement email. `accountUrl` is the customer's private account page. */
+export function statementEmail(db, client, data, accountUrl) {
+  const s = db.settings, t = data.today, nm = String(client.name || '').trim();
+  // People get their first name; companies (Bequia Builders, JCK Investments Ltd) keep the full name.
+  const first = !nm ? 'there' : /\b(ltd|limited|inc|co|company|builders?|construction|contractors?|investments?|enterprises?|holdings|group|services|supplies|hardware|trading|ministry|government|hotel|resort|villa|estate|association|church|school)\b/i.test(nm) || nm.split(/\s+/).length > 3 ? nm : nm.split(/\s+/)[0];
+  const red = '#c0392b', cell = 'padding:10px 8px;border-bottom:1px solid #e3e7ef;font:14px/1.4 Helvetica,Arial,sans-serif;color:' + INK;
+  const summary = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;border-collapse:separate"><tr>' +
+    '<td width="50%" style="background:' + PAPER + ';border-left:4px solid ' + GOLD + ';padding:14px 16px"><div style="font:bold 11px Helvetica,Arial,sans-serif;letter-spacing:2px;color:' + MUTED + ';text-transform:uppercase">Balance owed</div>' +
+    '<div style="font:bold 26px Helvetica,Arial,sans-serif;color:' + NAVY + ';margin-top:4px">EC$' + f2(data.balance) + '</div></td><td width="12"></td>' +
+    '<td width="50%" style="background:' + (data.overdue ? '#fdecea' : PAPER) + ';border-left:4px solid ' + (data.overdue ? red : '#3fae54') + ';padding:14px 16px"><div style="font:bold 11px Helvetica,Arial,sans-serif;letter-spacing:2px;color:' + MUTED + ';text-transform:uppercase">Overdue</div>' +
+    '<div style="font:bold 26px Helvetica,Arial,sans-serif;color:' + (data.overdue ? red : '#2e7d32') + ';margin-top:4px">EC$' + f2(data.overdue) + '</div></td></tr></table>';
+  const table = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-collapse:collapse">' +
+    '<tr>' + ['Invoice', 'Issued', 'Due', 'Balance'].map((h, k) => '<td style="padding:8px;background:' + NAVY + ';font:bold 12px Helvetica,Arial,sans-serif;letter-spacing:1px;color:#fff;text-transform:uppercase' + (k === 3 ? ';text-align:right' : '') + '">' + h + '</td>').join('') + '</tr>' +
+    data.open.map(r => '<tr><td style="' + cell + ';width:34%"><b>' + esc(r.ref) + '</b>' + (r.jobs ? '<div style="font-size:12px;color:' + MUTED + '">' + esc(r.jobs) + '</div>' : '') + '</td>' +
+      '<td style="' + cell + ';white-space:nowrap">' + esc(longDate(r.date)) + '</td>' +
+      '<td style="' + cell + ';white-space:nowrap' + (r.late ? ';color:' + red + ';font-weight:bold' : '') + '">' + esc(longDate(r.due)) + (r.late ? '<div style="font-size:12px">' + r.late + (r.late === 1 ? ' day' : ' days') + ' late</div>' : '') + '</td>' +
+      '<td style="' + cell + ';text-align:right;white-space:nowrap;font-weight:bold">EC$' + f2(r.balance) + '</td></tr>').join('') +
+    '<tr><td colspan="3" style="padding:12px 8px;font:bold 14px Helvetica,Arial,sans-serif;color:' + NAVY + '">Total owed</td><td style="padding:12px 8px;text-align:right;font:bold 16px Helvetica,Arial,sans-serif;color:' + NAVY + '">EC$' + f2(data.balance) + '</td></tr></table>';
+  const bank = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="background:' + PAPER + ';padding:16px 18px;border-radius:6px">' +
+    '<div style="font:bold 11px Helvetica,Arial,sans-serif;letter-spacing:2px;color:#b77a0f;text-transform:uppercase;margin-bottom:8px">How to pay</div>' +
+    '<div style="font:14px/1.7 Helvetica,Arial,sans-serif;color:' + INK + '">Bank: <b>' + esc(s.bankName) + '</b><br>Account name: <b>' + esc(s.accountName) + '</b><br>Account number: <b>' + esc(s.accountNumber) + '</b><br>' +
+    '<span style="color:' + MUTED + '">Please use the invoice number as your payment reference. Cheques are also welcome.</span></div></td></tr></table>';
+  const intro = data.overdue
+    ? 'Here is your statement with Trans Island Logistics as at ' + esc(fullDate(t)) + '. ' + (data.overdueCount === 1 ? 'One invoice is now past its due date' : 'You have ' + data.overdueCount + ' invoices past their due date') + ', and we would be grateful if you could arrange payment when you can.'
+    : 'Here is your statement with Trans Island Logistics as at ' + esc(fullDate(t)) + '. Nothing is overdue, so this is simply to keep you up to date with what is open on your account.';
+  const html = brandedEmail({
+    business: s,
+    preheader: 'Balance EC$' + f2(data.balance) + (data.overdue ? ', of which EC$' + f2(data.overdue) + ' is overdue' : '') + '. Your statement as at ' + fullDate(t) + '.',
+    kicker: 'Statement · ' + fullDate(t),
+    title: 'Your account, ' + first,
+    paragraphs: [intro],
+    extra: summary + table + bank,
+    button: accountUrl ? { text: 'View your account', url: accountUrl } : null,
+    secondary: (accountUrl ? 'Your private account page shows every invoice, lets you download copies, and tracks upcoming deliveries. ' : '') + 'A PDF copy of this statement is attached for your records. Already paid? Thank you, and please ignore this; payments can take a few days to show. If anything looks wrong, just reply to this email.',
+    signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>'
+  });
+  const text = 'Your account, ' + first + '\nStatement as at ' + fullDate(t) + '\n\n' + intro.replace(/<[^>]+>/g, '') + '\n\nBalance owed: EC$' + f2(data.balance) + '\nOverdue: EC$' + f2(data.overdue) + '\n\n' +
+    data.open.map(r => r.ref + '  issued ' + longDate(r.date) + ', due ' + longDate(r.due) + (r.late ? ' (' + r.late + ' days late)' : '') + '  EC$' + f2(r.balance)).join('\n') +
+    '\n\nHow to pay\nBank: ' + s.bankName + '\nAccount name: ' + s.accountName + '\nAccount number: ' + s.accountNumber + '\nPlease use the invoice number as your payment reference.\n\n' +
+    (accountUrl ? 'View your account: ' + accountUrl + '\n\n' : '') + 'Already paid? Thank you, and please ignore this. If anything looks wrong, just reply to this email.\n\nThe Trans Island Logistics team\n' + (s.phone || '');
+  return { subject: 'Your statement from Trans Island Logistics, ' + fullDate(t) + (data.overdue ? ' (EC$' + f2(data.overdue) + ' overdue)' : ''), html, text };
 }

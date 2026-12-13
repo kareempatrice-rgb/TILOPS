@@ -383,6 +383,7 @@ function openFromNotification(o) {
   if (k === 'inbox') S.inboxF = v;                             // e.g. reminders ready to send
   if (k === 'week') S.period = { type: 'week', anchor: v };    // the weekly summary opens on that week
   if (k === 'day') S.calAnchor = v;
+  if (k === 'website') S.webTab = v;                          // e.g. statements sent, opens Customer emails
   go(view, param);
   // open the exact item once its screen is showing
   setTimeout(function () {
@@ -2611,7 +2612,8 @@ VIEWS.client = function () {
     h += '<div class="card"><h2>Contact Information</h2><p style="margin:0">' + esc([c.phone, c.email, c.address].filter(Boolean).join(' · ') || 'No contact details saved') + '</p>' + (c.notes ? '<p class="muted small">' + esc(c.notes) + '</p>' : '') +
       (ro ? '' : '<div class="btn-row"><button class="btn quiet" id="editC">Edit details</button><button class="btn gold" id="invC">New invoice</button></div><button class="btn link" id="quoteC">New quote for ' + esc(c.name.split(' ')[0]) + '</button>') + '</div>' +
       (isAdmin() ? '<div class="card"><h2>Online Account</h2><p class="small muted" style="margin:0 0 10px">' + (c.portalKey ? 'A private link is set up. ' : '') + 'Send ' + esc(c.name.split(' ')[0]) + ' a private link to see their invoices, balance and bank details on the website, and download each invoice.</p><button class="btn quiet block" id="plC">' + icon('link', 'gi-inline') + ' ' + (c.portalKey ? 'Share account link' : 'Create account link') + '</button>' +
-      (c.email ? '<label class="check" style="margin:12px 0 0"><input type="checkbox" id="ceOff"' + (c.noCustomerEmails ? ' checked' : '') + '> Don\'t send ' + esc(c.name.split(' ')[0]) + ' review emails</label>' : '') + '</div>' : '') +
+      (c.email ? (x.owed > 0.009 ? '<div class="st-cu"><span>' + (c.lastStatement ? 'Last statement emailed ' + esc(longDate(c.lastStatement)) : 'No statement emailed yet') + '</span><button class="btn quiet sm" id="stNow">Email now</button></div>' : '') +
+        '<label class="check" style="margin:12px 0 0"><input type="checkbox" id="ceOff"' + (c.noCustomerEmails ? ' checked' : '') + '> Don\'t send ' + esc(c.name.split(' ')[0]) + ' automatic emails (statements and review requests)</label>' : '<p class="small muted" style="margin:10px 0 0">Add an email address to include ' + esc(c.name.split(' ')[0]) + ' in monthly statements.</p>') + '</div>' : '') +
       '<div class="card"><h2>Account Insights</h2><ul class="obs">' +
       '<li class="' + (x.band === 'Strong' ? 'pos' : x.band === 'Watch' ? 'warn' : 'neg') + '">' + icon('shield', 'gi-obs') + '<div><b>Payment health: ' + x.band + '</b><p>' + (x.why.length ? 'Because of ' + x.why.join(', ') + '.' : 'No overdue balances, and margin is healthy.') + '</p><span class="small muted">Based on overdue balances, on-time payment (' + (x.sample ? x.sample + ' recorded payments' : 'no recorded payments yet') + '), activity and contribution margin. This is an internal attention flag, not a credit score.</span></div></li>' +
       (x.avgDays != null ? '<li class="info">' + icon('calendar', 'gi-obs') + '<div><b>Pays in ' + Math.round(x.avgDays) + ' days on average</b><p>On time ' + pct(x.onTime) + ' of the time.</p><span class="small muted">From ' + x.sample + ' payments recorded in the app.</span></div></li>' : '<li class="info">' + icon('info', 'gi-obs') + '<div><b>Payment timing</b><p>Insufficient data: payment speed appears once payments are recorded in the app.</p></div></li>') +
@@ -2644,7 +2646,8 @@ VIEWS.client = function () {
   qa('[data-bkgo]').forEach(function (b) { b.onclick = function () { go('bookings'); }; });
   if ($('editC')) $('editC').onclick = function () { clientEditor(c); };
   if ($('plC')) $('plC').onclick = function () { portalLinkSheet(c); };
-  if ($('ceOff')) $('ceOff').onchange = function () { var off = this.checked; api('setCustomerEmails', { clientId: c.id, off: off }).then(function () { toast(off ? 'No more review emails to this customer.' : 'Review emails back on for this customer.'); }).catch(function () {}); };
+  if ($('stNow')) $('stNow').onclick = function () { if (!confirm('Email a statement to ' + c.name + ' now? It goes to ' + c.email + ' from the business email, with a PDF copy and their account link.')) return; (function () { api('sendStatementNow', { clientId: c.id }, 'Sending\u2026').then(function (r) { toast('Statement sent to ' + r.result.to); render(); }).catch(function () {}); })(); };
+  if ($('ceOff')) $('ceOff').onchange = function () { var off = this.checked; api('setCustomerEmails', { clientId: c.id, off: off }).then(function () { toast(off ? 'No more automatic emails to this customer.' : 'Automatic emails back on for this customer.'); }).catch(function () {}); };
   if ($('invC')) $('invC').onclick = function () { invoiceEditor(null, c); };
   if ($('quoteC')) $('quoteC').onclick = function () { invoiceEditor(null, c, 'quote'); };
   if ($('stmtC')) $('stmtC').onclick = function () { pdfSheet('Statement for ' + c.name, function () { return statementPdf(c); }, c); };
@@ -4902,9 +4905,26 @@ VIEWS.website = function () {
   $('wAdd').onclick = function () { webEditor(tab, null); };
   if ($('wRateGo')) $('wRateGo').onclick = function () { api('saveWebRating', { rating: $('wRate').value }, 'Saving…').then(function () { toast('Rating updated on the website.'); render(); }).catch(function () {}); };
 };
+function hasEmail(c) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String((c && c.email) || '').trim()); }
+function clientOwes(c) { var t = today(), o = { bal: 0, over: 0, n: 0 };
+  (S.data.invoices || []).forEach(function (i) { if (i.void || i.clientId !== c.id) return; var b = invBalance(i); if (b <= 0.009) return; o.bal += b; o.n++; if (i.dueDate && i.dueDate < t) o.over += b; }); return o; }
+/** Who gets a statement on the 1st: an open balance, an email address, and automatic emails not turned off. */
+function statementRecipients() { return (S.data.clients || []).filter(function (c) { return !c.merged; }).map(function (c) { return { c: c, o: clientOwes(c) }; }).filter(function (x) { return x.o.bal > 0.009; })
+  .sort(function (a, b) { return b.o.bal - a.o.bal; }); }
+function nextFirstOfMonth() { var d = parseIso(today()); return isoOf(new Date(d.getFullYear(), d.getMonth() + 1, 1)); }
 function webEmailsHtml() {
-  var s = S.data.settings || {}, r = s.reviews || {}, asks = (S.data.reviewAsks || []).slice().reverse();
-  return '<div class="card"><h2>Review requests</h2><p class="small muted" style="margin-top:0">A day after each job, the customer gets a branded thank-you email with a button to leave a Google review. Each customer is asked at most once every four months, and only if they have an email address.</p>' +
+  var s = S.data.settings || {}, r = s.reviews || {}, asks = (S.data.reviewAsks || []).slice().reverse(), st = s.statements || {}, on = st.on !== false;
+  var rec = statementRecipients(), will = rec.filter(function (x) { return hasEmail(x.c) && !x.c.noCustomerEmails; }), skip = rec.filter(function (x) { return !hasEmail(x.c) || x.c.noCustomerEmails; });
+  var tot = will.reduce(function (a, x) { return a + x.o.bal; }, 0), log = (S.data.statementLog || []).slice().reverse();
+  return '<div class="card"><h2>Monthly statements</h2><div id="stFrom" class="st-from">Checking the business email\u2026</div>' +
+    '<p class="small muted" style="margin-top:0">On the 1st of each month every customer who owes money gets a branded statement: what is open, what is overdue, the bank details, a PDF copy and their private account link. Replies go to ' + esc(s.email || 'the business email') + '.</p>' +
+    '<div class="st-next"><div><span>Next run</span><b>' + longDate(nextFirstOfMonth()) + '</b></div><div><span>Customers</span><b>' + will.length + '</b></div><div><span>Outstanding</span><b>' + ec(tot) + '</b></div></div>' +
+    (will.length ? '<ul class="list st-list">' + will.slice(0, 8).map(function (x) { return '<li><button class="row-btn" data-stc="' + x.c.id + '"><span><span class="t">' + esc(x.c.name) + '</span><br><span class="m">' + esc(x.c.email) + (x.c.lastStatement ? ' \u00b7 last sent ' + esc(longDate(x.c.lastStatement)) : '') + '</span></span><span class="a' + (x.o.over ? ' neg' : '') + '">' + ec(x.o.bal) + (x.o.over ? '<br><span class="m neg">' + ec(x.o.over) + ' overdue</span>' : '') + '</span></button></li>'; }).join('') + '</ul>' + (will.length > 8 ? '<p class="small muted">And ' + (will.length - 8) + ' more.</p>' : '') : '<p class="small muted">Nobody with an email address owes anything right now.</p>') +
+    (skip.length ? '<p class="small st-skip"><b>Will not get one:</b> ' + skip.map(function (x) { return '<a href="#/client/' + x.c.id + '">' + esc(x.c.name) + '</a> (' + (x.c.noCustomerEmails ? 'emails off' : 'no email address') + ')'; }).join(', ') + '. Add an email address on their profile to include them.</p>' : '') +
+    '<label class="check"><input type="checkbox" id="stOn"' + (on ? ' checked' : '') + '> Send statements automatically on the 1st</label>' +
+    '<div class="btn-row"><button class="btn quiet" id="stTest">Send me a sample</button><button class="btn gold" id="stSave">Save</button></div>' +
+    (log.length ? '<div class="st-log"><b>Sent</b>' + log.slice(0, 10).map(function (x) { return '<div><span>' + esc(x.name) + '</span><span>' + ec(x.balance) + ' \u00b7 ' + esc(longDate(x.at)) + (x.by && x.by !== 'Automatic' ? ' \u00b7 by ' + esc(x.by) : '') + '</span></div>'; }).join('') + '</div>' : '') + '</div>' +
+    '<div class="card"><h2>Review requests</h2><p class="small muted" style="margin-top:0">A day after each job, the customer gets a branded thank-you email with a button to leave a Google review. Each customer is asked at most once every four months, and only if they have an email address.</p>' +
     '<label class="f"><span>Your Google review link</span><input id="rvUrl" inputmode="url" placeholder="https://g.page/r/…/review" value="' + v(r.url) + '"><span class="small muted">In Google Maps, open your business profile and tap <b>Get more reviews</b>, then copy the link.</span></label>' +
     '<label class="f"><span>When to send</span><select id="rvDelay">' + [[0, 'The evening of the job'], [1, 'The day after the job'], [2, 'Two days after the job'], [3, 'Three days after the job']].map(function (o) { return '<option value="' + o[0] + '"' + ((r.delay == null ? 1 : r.delay) == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
     '<label class="check"><input type="checkbox" id="rvOn"' + (r.on ? ' checked' : '') + '> Send review requests automatically</label>' +
@@ -4912,6 +4932,12 @@ function webEmailsHtml() {
     '<div class="card"><h2>Sent recently</h2>' + (asks.length ? '<ul class="list">' + asks.map(function (a) { return '<li><span>' + esc(a.name || 'Customer') + '</span><span class="small muted">' + esc(longDate(a.at)) + '</span></li>'; }).join('') + '</ul>' : '<p class="small muted" style="margin:0">None yet.</p>') + '</div>';
 }
 function webEmailsWire() {
+  api('emailStatus', {}).then(function (r) { var el = $('stFrom'); if (!el) return;
+    el.className = 'st-from ' + (r.business ? 'ok' : 'bad');
+    el.innerHTML = r.business ? icon('checkc', 'gi-inline') + ' Sending from <b>' + esc(r.businessFrom) + '</b>' : icon('info', 'gi-inline') + ' <b>Business email not set up yet.</b> Statements only go out from the business address, never a personal Gmail, so none will be sent until it is.'; }).catch(function () {});
+  $('stSave').onclick = function () { api('saveCustomerMail', { statements: { on: $('stOn').checked } }, 'Saving\u2026').then(function () { toast($('stOn').checked ? 'Statements will go out on the 1st.' : 'Saved. Statements are off.'); render(); }).catch(function () {}); };
+  $('stTest').onclick = function () { api('sendSampleStatement', {}, 'Sending\u2026').then(function (r) { toast('Sample statement (' + r.result.name + ') sent to ' + r.result.to); }).catch(function () {}); };
+  qa('[data-stc]').forEach(function (b) { b.onclick = function () { go('client', b.dataset.stc); }; });
   $('rvSave').onclick = function () { api('saveCustomerMail', { reviews: { url: $('rvUrl').value.trim(), delay: +$('rvDelay').value, on: $('rvOn').checked } }, 'Saving…').then(function () { toast($('rvOn').checked ? 'Review requests are on.' : 'Saved. Review requests are off.'); render(); }).catch(function () {}); };
   $('rvTest').onclick = function () { api('sendSampleReview', {}, 'Sending…').then(function (r) { toast('Sample sent to ' + r.result.to); }).catch(function () {}); };
 }

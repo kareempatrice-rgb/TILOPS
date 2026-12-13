@@ -405,7 +405,7 @@ export const TOOLS = [
       if (!to) throw new AppError(a.to === 'customer' ? c.name + ' has no email address on record. Add it with update_customer first.' : 'No report recipients are set in the app.');
       const pdf = buildInvoicePdf(db, inv, await logoDataUrl()), s0 = db.settings, bal = Calc.invBalance(inv);
       const text = (a.message ? a.message + '\n\n' : 'Dear ' + c.name + ',\n\n') + 'Please find attached invoice ' + invNo(inv) + ' for ' + money(Calc.invTotal(inv)) + (bal > 0.009 ? ', due by ' + inv.dueDate + '. Payment can be made to ' + s0.bankName + ', account name ' + s0.accountName + ', account number ' + s0.accountNumber + ', quoting ' + invNo(inv) + '.' : '. It has been paid in full; thank you.') + '\n\nKind regards,\n' + s0.businessName + '\n' + s0.phone;
-      await sendMail({ to, subject: (a.to === 'me' ? '[Check before sending] ' : '') + 'Invoice ' + invNo(inv) + ' from ' + s0.businessName, text, attachments: [{ filename: 'Invoice-' + String(inv.no).padStart(3, '0') + '.pdf', content: pdf }] });
+      await sendMail({ to, customer: a.to !== 'me', fromName: 'Trans Island Logistics', replyTo: s0.email || undefined, subject: (a.to === 'me' ? '[Check before sending] ' : '') + 'Invoice ' + invNo(inv) + ' from ' + s0.businessName, text, attachments: [{ filename: 'Invoice-' + String(inv.no).padStart(3, '0') + '.pdf', content: pdf }] });
       if (a.to === 'customer') await ctx.commit(d => actions.markSent(d, ctx.user(d), { invoiceId: inv.id, via: 'Emailed to ' + to }));
       return { sent: invNo(inv) + ' to ' + to + (a.to === 'me' ? ' for checking. Nothing went to the customer.' : '') };
     } },
