@@ -1120,3 +1120,25 @@ body.pv-open { overflow: hidden; }
 .fp-h { font: 600 .95rem var(--display); letter-spacing: .06em; color: var(--ink); display: flex; align-items: center; gap: 8px; }
 .fp-h::before { content: ""; width: 4px; height: 16px; border-radius: 2px; background: var(--gold); }
 .fu-filter button[aria-pressed="true"] .fl-dot { background: #0d1b3e; }
+
+/* ==================== Section headings: header strip (option B) ==================== */
+#view .card { border-radius: 16px; margin-bottom: 18px; overflow: hidden; }
+#view .card > h2:first-child, #view .card > .card-head:first-child { margin: -16px -16px 16px !important; padding: 13px 16px 12px !important; background: var(--head-bg, #eef2f9); border-bottom: 1px solid var(--rule); border-left: 5px solid var(--gold); }
+#view .card > h2:first-child, #view .card > .card-head:first-child h2 { font-size: 1.12rem; color: var(--head-ink, #0d1b3e) !important; margin: 0; }
+#view .card > .card-head:first-child h2 { margin: 0 !important; }
+#view .card.flush > h2:first-child { margin: 0 0 4px !important; }
+label.f > span { font-weight: 500; }
+:root[data-theme="dark"] { --head-bg: #1b2a4a; --head-ink: #ffffff; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --head-bg: #1b2a4a; --head-ink: #ffffff; } }
+.mgroup { overflow: hidden; }
+.mg-head { background: var(--head-bg, #eef2f9); border-left: 5px solid var(--gold); border-bottom: 1px solid var(--rule); }
+.mg-head h2 { color: var(--head-ink, #0d1b3e) !important; }
+/* other card header patterns get the same strip */
+#view .card > .swp-head:first-child, #view .card > .fo-head:first-child, #view .card > .fl-h:first-child, #view .card > .fl-rep-h:first-child { margin: -16px -16px 16px !important; padding: 13px 16px 12px !important; background: var(--head-bg, #eef2f9); border-bottom: 1px solid var(--rule); border-left: 5px solid var(--gold); }
+#view .card > .swp-head:first-child h2, #view .card > .fo-head:first-child h2 { margin: 0; font-size: 1.12rem; color: var(--head-ink, #0d1b3e) !important; }
+#view .card > .fl-h:first-child, #view .card > .fl-rep-h:first-child .fl-h { font-size: 1.05rem; color: var(--head-ink, #0d1b3e); }
+#view .card > .fl-h:first-child::before, #view .card > .fl-rep-h:first-child .fl-h::before { display: none; }
+#view .card.fl-card { padding-top: 16px; }
+/* headings that sit between cards */
+#view > h3.rep-h, #view h3.rep-h.out { display: flex; align-items: center; gap: 9px; color: var(--ink); }
+#view > h3.rep-h::before { content: ""; width: 4px; height: 18px; border-radius: 2px; background: var(--gold); flex: none; }
