@@ -641,7 +641,8 @@ export const actions = {
       method: str(e.method, 40),
       paidBy: str(e.paidBy, 40),
       notes: str(e.notes, 500),
-      workshop: str(e.workshop, 80), jobType: str(e.jobType, 60), parts: num(e.parts), labour: num(e.labour), other: num(e.other), odometer: Math.max(0, Math.round(num(e.odometer))), downtimeHours: Math.max(0, Math.min(9000, num(e.downtimeHours)))
+      workshop: str(e.workshop, 80), jobType: str(e.jobType, 60), parts: num(e.parts), labour: num(e.labour), other: num(e.other), odometer: Math.max(0, Math.round(num(e.odometer))), downtimeHours: Math.max(0, Math.min(9000, num(e.downtimeHours))),
+      warrantyMonths: Math.max(0, Math.min(120, parseInt(e.warrantyMonths, 10) || 0))
     };
     // Off-the-road dates: hours and days are worked out here so every screen and report agrees
     const okDt = v => /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(String(v || ''));
@@ -723,6 +724,13 @@ export const actions = {
       const known = {}; (db.settings.vehicles || []).forEach(v => { known[v.id] = v; });
       const list = s.vehicles.map(v => ({ id: str(v.id, 40), nickname: str(v.nickname, 40), plate: str(v.plate, 20), make: str(v.make, 30), model: str(v.model, 40),
         year: str(v.year, 4), vin: str(v.vin, 40), active: v.active !== false, defaultDriverId: v.defaultDriverId !== undefined ? str(v.defaultDriverId, 40) : ((known[str(v.id, 40)] || {}).defaultDriverId || '') })).filter(v => v.id);
+      // Purchase details are set from the truck's Value tab; keep them when the settings screen saves without them
+      list.forEach(v => { const src = s.vehicles.find(x => x && str(x.id, 40) === v.id) || {}, old = known[v.id] || {};
+        ['purchasePrice', 'purchaseDate', 'lifeYears', 'residualPct'].forEach(f => { if (src[f] !== undefined) v[f] = src[f]; else if (old[f] !== undefined) v[f] = old[f]; });
+        v.purchasePrice = v.purchasePrice ? Math.max(0, num(v.purchasePrice)) : 0;
+        v.purchaseDate = /^\d{4}-\d{2}-\d{2}$/.test(String(v.purchaseDate || '')) ? v.purchaseDate : '';
+        v.lifeYears = Math.max(1, Math.min(40, parseInt(v.lifeYears, 10) || 10));
+        v.residualPct = v.residualPct === '' || v.residualPct == null ? 20 : Math.max(0, Math.min(90, num(v.residualPct))); });
       Object.keys(known).forEach(id => { if (!list.some(v => v.id === id)) list.push(Object.assign({}, known[id], { active: false })); }); // never lose a vehicle that jobs refer to
       if (new Set(list.map(v => v.id)).size !== list.length) throw new AppError('Two vehicles have the same name.');
       out.vehicles = list;

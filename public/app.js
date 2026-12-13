@@ -2076,21 +2076,19 @@ function truckMonth(vid, ym) {
 function effSeries(vid) {
   var fs = (S.data.fuel || []).filter(function (x) { return x.truck === vid && x.odometer > 0 && x.litres > 0; }).sort(function (a, b) { return a.odometer - b.odometer; }), out = [];
   for (var i = 1; i < fs.length; i++) { var km = fs[i].odometer - fs[i - 1].odometer; if (km > 0) out.push({ date: fs[i].date, kmL: km / fs[i].litres, odo: fs[i].odometer }); }
-  if (out.length < 4 && window.PREVIEW) { out = []; var base = [2.71, 2.64, 2.78, 2.69, 2.73, 2.66, 2.70, 2.05]; base.forEach(function (v, k) { out.push({ date: addDays(today(), -7 * (base.length - k)), kmL: v, odo: 448000 + k * 650, demo: true }); }); }
   return out;
 }
 /** Average km a day from the last 120 days of odometer readings. */
 function kmPerDay(vid) {
   var since = addDays(today(), -120), fs = (S.data.fuel || []).filter(function (x) { return x.truck === vid && x.odometer > 0 && x.date >= since; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   if (fs.length >= 2) { var dd = Math.max(1, (parseIso(fs[fs.length - 1].date) - parseIso(fs[0].date)) / 864e5); return (fs[fs.length - 1].odometer - fs[0].odometer) / dd; }
-  return window.PREVIEW ? 92 : 0;
+  return 0;
 }
 /** When each mileage-based service is likely to fall due, from how far the truck actually travels. */
 function serviceForecast(vid) {
-  var odo = odometerOf(vid) || (window.PREVIEW ? 450207 : 0), kpd = kmPerDay(vid);
-  var rs = (S.data.reminders || []).filter(function (r) { return r.truck === vid && r.dueKm && !r.archived; }).map(function (r) { return { type: r.type, dueKm: r.dueKm }; });
-  if (!rs.length && window.PREVIEW) rs = [{ type: 'Engine oil and filters', dueKm: odo + 4800, demo: true }, { type: 'Gearbox oil', dueKm: odo + 21500, demo: true }];
-  return rs.map(function (r) { var left = r.dueKm - odo, daysLeft = kpd > 0 ? Math.round(left / kpd) : null; return { type: r.type, dueKm: r.dueKm, left: left, date: daysLeft == null ? '' : addDays(today(), Math.max(0, daysLeft)), days: daysLeft, demo: r.demo }; })
+  var odo = odometerOf(vid) || 0, kpd = kmPerDay(vid);
+  var rs = (S.data.reminders || []).filter(function (r) { return r.truck === vid && r.dueKm && !r.archived; }).map(function (r) { return { type: r.type, dueKm: r.dueKm, everyKm: r.everyKm || 0 }; });
+  return rs.map(function (r) { var left = r.dueKm - odo, daysLeft = kpd > 0 ? Math.round(left / kpd) : null; return { type: r.type, dueKm: r.dueKm, everyKm: r.everyKm, left: left, date: daysLeft == null ? '' : addDays(today(), Math.max(0, daysLeft)), days: daysLeft, demo: r.demo }; })
     .sort(function (a, b) { return a.left - b.left; });
 }
 /** Service records grouped by workshop, plus parts with warranties. */
@@ -2098,23 +2096,20 @@ function workshopStats(vid) {
   var recs = S.data.expenses.filter(function (e) { return !e.void && MAINT.indexOf(e.category) >= 0 && (!vid || e.truck === vid); }), by = {};
   recs.forEach(function (e) { var w = (e.workshop || '').trim() || 'Workshop not recorded'; var x = by[w] = by[w] || { name: w, visits: 0, spent: 0, labour: 0, hours: 0 }; x.visits++; x.spent += e.amount; x.labour += e.labour || 0; x.hours += e.downtimeHours || 0; });
   var list = Object.values(by).sort(function (a, b) { return b.spent - a.spent; });
-  if (list.length < 2 && window.PREVIEW) list = [{ name: 'Ottley Hall Motors', visits: 4, spent: 9850, labour: 2900, hours: 96, demo: true }, { name: 'Diesel Masters, Arnos Vale', visits: 2, spent: 3120, labour: 1100, hours: 30, demo: true }, { name: 'SVG Motors Ltd', visits: 1, spent: 1450, labour: 450, hours: 8, demo: true }];
   var parts = recs.filter(function (e) { return e.warrantyMonths > 0; }).map(function (e) { return { part: e.description, date: e.date, until: addMonthsKeep(e.date, e.warrantyMonths), workshop: e.workshop || '', truck: e.truck }; });
-  if (!parts.length && window.PREVIEW) parts = [{ part: 'Gearbox rebuild', date: addDays(today(), -60), until: addMonthsKeep(addDays(today(), -60), 12), workshop: 'Ottley Hall Motors', truck: 'DAF Truck 2', demo: true }, { part: 'Starter motor', date: addDays(today(), -200), until: addDays(today(), -17), workshop: 'Diesel Masters, Arnos Vale', truck: 'DAF Truck 1', demo: true }];
   return { list: list, parts: parts.filter(function (p) { return !vid || p.truck === vid; }) };
 }
 function addMonthsKeep(d, n) { var x = parseIso(d); x.setMonth(x.getMonth() + n); return isoOf(x); }
 /** Keep or replace: value today, repair costs this year against last, and a plain-English verdict. */
 function replacementView(v) {
-  var price = v.purchasePrice || (window.PREVIEW ? 180000 : 0), bought = v.purchaseDate || (window.PREVIEW ? '2019-03-01' : ''), life = v.lifeYears || 10, resid = v.residualPct != null ? v.residualPct : 20;
+  var price = v.purchasePrice || 0, bought = v.purchaseDate || '', life = v.lifeYears || 10, resid = v.residualPct != null ? v.residualPct : 20;
   if (!price || !bought) return null;
   var age = Math.max(0, (parseIso(today()) - parseIso(bought)) / (365.25 * 864e5)), value = Math.max(price * resid / 100, price - (price * (1 - resid / 100)) * Math.min(1, age / life));
   var y0 = addDays(today(), -365), y1 = addDays(today(), -730), rep = function (a, b) { return S.data.expenses.filter(function (e) { return !e.void && e.truck === v.id && MAINT.indexOf(e.category) >= 0 && e.date > a && e.date <= b; }).reduce(function (s0, e) { return s0 + e.amount; }, 0); };
   var thisYr = rep(y0, today()), lastYr = rep(y1, y0);
-  if (window.PREVIEW && !thisYr && !lastYr) { thisYr = 13200; lastYr = 7400; }
   var ratio = value ? thisYr / value : 0, verdict = ratio >= 0.3 ? ['neg', 'Start planning a replacement', 'Repairs in the last 12 months came to ' + Math.round(ratio * 100) + '% of what the truck is worth. Above about 30%, a newer truck usually costs less to run.'] :
     ratio >= 0.15 ? ['warn', 'Keep, but watch repair costs', 'Repairs are ' + Math.round(ratio * 100) + '% of the truck\u2019s value this year' + (thisYr > lastYr ? ', and rising.' : '.')] : ['ok', 'Keep', 'Repair costs are low compared with what the truck is worth.'];
-  return { price: price, bought: bought, life: life, resid: resid, age: age, value: value, thisYr: thisYr, lastYr: lastYr, verdict: verdict, demo: !v.purchasePrice };
+  return { price: price, bought: bought, life: life, resid: resid, age: age, value: value, thisYr: thisYr, lastYr: lastYr, verdict: verdict };
 }
 function sparkline(pts, opts) {
   opts = opts || {}; var w = 320, h = 120, pad = 24, xs = pts.length;
@@ -2125,36 +2120,57 @@ function sparkline(pts, opts) {
     '<polyline fill="none" class="sp-line" points="' + pts.map(function (p, i) { return X(i) + ',' + Y(p.v); }).join(' ') + '"/>' + pts.map(function (p, i) { return '<circle cx="' + X(i) + '" cy="' + Y(p.v) + '" r="' + (p.bad ? 5 : 3.5) + '" class="' + (p.bad ? 'sp-bad' : 'sp-pt') + '"/>'; }).join('') +
     '<text x="' + (w - pad) + '" y="' + (Y(avg) - 5) + '" text-anchor="end" class="sp-lbl">Average ' + avg.toFixed(2) + '</text></svg>';
 }
+function truckTone(id) { var i = vehicles().map(function (v) { return v.id; }).indexOf(id); return ['t-gold', 't-ocean', 't-green', 't-rose'][(i < 0 ? 0 : i) % 4]; }
+function truckShort(id) { var v = vehicles().find(function (x) { return x.id === id; }); return v && v.nickname ? v.nickname : id; }
+/** Efficiency over the last eight fill-ups, and whether the latest one is well below that. */
+function effInfo(vid) {
+  var es = effSeries(vid); if (!es.length) return null;
+  var recent = es.slice(-8), avg = recent.reduce(function (a, x) { return a + x.kmL; }, 0) / recent.length, last = es[es.length - 1];
+  return { series: es, avg: avg, last: last, drop: es.length >= 3 && last.kmL < avg * 0.85 };
+}
+function flStat(n, label, cls) { return '<div class="fl-stat' + (cls ? ' ' + cls : '') + '"><b>' + n + '</b><span>' + label + '</span></div>'; }
+function svcBar(x) { var span = x.everyKm || 10000, used = x.left <= 0 ? 1 : Math.max(0.04, Math.min(1, 1 - x.left / span)); return '<div class="fl-bar' + (x.left <= 500 ? ' bad' : x.left <= 1500 ? ' warn' : '') + '"><span style="width:' + Math.round(used * 100) + '%"></span></div>'; }
 VIEWS.fleet = function () {
   var vs = vehicles().filter(function (v) { return v.active !== false; }), t = today(), m0 = t.slice(0, 8) + '01';
   var offN = vs.filter(function (v) { return unavailableOn(v.id, t); }).length, att = vs.filter(function (v) { return fleetAttention(v.id); }).length;
-  var h = '<div class="mgrid" style="margin-bottom:12px"><div class="mcard"><span class="ml">Total trucks</span><b>' + vs.length + '</b></div><div class="mcard"><span class="ml">Available today</span><b class="pos">' + (vs.length - offN) + '</b></div>' +
-    '<div class="mcard"><span class="ml">Off the road</span><b class="' + (offN ? 'neg' : '') + '">' + offN + '</b><span class="ms">Repairs or incidents</span></div><div class="mcard"><span class="ml">Attention needed</span><b class="' + (att ? 'neg' : '') + '">' + att + '</b><span class="ms">Admin due or open incidents</span></div></div>';
-  h += '<div class="veh-grid">' + vs.map(function (v) {
-    var off = unavailableOn(v.id, t), odo = odometerOf(v.id), ns = nextService(v.id), fuelM = (S.data.fuel || []).filter(function (x) { return x.truck === v.id && x.date >= m0; }).reduce(function (a, x) { return a + (x.cost || 0); }, 0);
-    return '<button class="card veh-card" data-veh="' + esc(v.id) + '"><div class="veh-h"><div class="veh-ic">' + icon('truck', 'gi') + '</div><div><b>' + esc(v.id) + '</b><div class="small muted">' + esc(v.nickname || '') + (v.plate ? ' · ' + esc(v.plate) : '') + '</div></div><span class="pill ' + (off ? 'Overdue' : 'Paid') + '">' + (off ? 'Off the road' : 'Available') + '</span></div>' +
-      '<div class="rt-c-row"><div><span class="small muted">Odometer</span><b>' + (odo ? F0.format(odo) + ' km' : '–') + '</b></div><div><span class="small muted">Fuel this month</span><b>' + ec(fuelM) + '</b></div><div><span class="small muted">Next service</span><b class="' + (ns && ns.left <= 500 ? 'neg' : '') + '">' + (ns ? F0.format(ns.left) + ' km' : 'Not set') + '</b></div></div>' +
-      (fleetAttention(v.id) ? '<span class="small neg">' + fleetAttention(v.id) + ' item(s) need attention</span>' : '<span class="small muted">Nothing due in the next 14 days</span>') + '</button>'; }).join('') + '</div>';
-  var fc = []; if (window.PREVIEW) vs.forEach(function (v) { serviceForecast(v.id).slice(0, 2).forEach(function (x) { fc.push(Object.assign({ truck: v.id }, x)); }); }); fc.sort(function (a, b) { return (a.date || '9') < (b.date || '9') ? -1 : 1; });
-  var effAlerts = !window.PREVIEW ? [] : vs.filter(function (v) { var es = effSeries(v.id), a = es.length ? es.reduce(function (s0, x) { return s0 + x.kmL; }, 0) / es.length : 0, l = es[es.length - 1]; return l && l.kmL < a * 0.85; });
-  if (effAlerts.length) h += '<button class="fp-next bad" data-veh="' + esc(effAlerts[0].id) + '" data-perf="1">' + icon('fuel', 'gi-inline') + '<span><b>Fuel efficiency down</b> on ' + effAlerts.map(function (v) { return esc(v.nickname || v.id); }).join(', ') + '</span><span class="chev">\u203a</span></button>';
-  if (fc.length) h += '<div class="card"><div class="fp-h">Services coming up</div>' + fc.slice(0, 3).map(function (x) { return '<button class="sv-line" data-veh="' + esc(x.truck) + '"><span class="sv-dot' + (x.days != null && x.days <= 14 ? ' soon' : '') + '"></span><span class="sv-mid"><b>' + esc(x.type) + '</b><span>' + esc(vehicles().find(function (v) { return v.id === x.truck; }).nickname || x.truck) + ' \u00b7 ' + F0.format(Math.max(0, x.left)) + ' km to go</span></span><span class="sv-date' + (x.days != null && x.days <= 14 ? ' soon' : '') + '">' + (x.date ? nice(x.date) : '') + '</span></button>'; }).join('') + '</div>';
-  var WW = window.PREVIEW ? workshopStats(null) : { list: [], parts: [] }, wm = Math.max.apply(null, WW.list.map(function (x) { return x.spent / x.visits; }).concat([1]));
-  if (WW.list.length) h += '<div class="card"><div class="fp-h">Workshops by cost per visit</div>' + WW.list.slice(0, 4).map(function (x) { var per = x.spent / x.visits; return '<div class="wk-row"><div class="wk-top"><b>' + esc(x.name) + '</b><span>' + ec(per) + '</span></div><div class="wk-bar"><span style="width:' + Math.round(per / wm * 100) + '%"></span></div></div>'; }).join('') + '</div>';
+  var h = '<div class="fl-hero"><div class="fl-k">Fleet today</div><div class="fl-stats">' + flStat(vs.length, vs.length === 1 ? 'Truck' : 'Trucks') + flStat(vs.length - offN, 'Available', 'ok') +
+    flStat(offN, 'Off the road', offN ? 'bad' : '') + flStat(att, 'Need attention', att ? 'warn' : '') + '</div></div>';
+  // alerts first: fuel efficiency and services that are close
+  vs.forEach(function (v) { var e = effInfo(v.id); if (e && e.drop) h += '<button class="fp-next bad" data-veh="' + esc(v.id) + '" data-perf="1">' + icon('fuel', 'gi-inline') + '<span><b>Fuel efficiency down on ' + esc(truckShort(v.id)) + '</b><br><span class="small muted">' + e.last.kmL.toFixed(2) + ' km/L at the last fill-up against a usual ' + e.avg.toFixed(2) + '</span></span><span class="chev">›</span></button>'; });
+  var fc = []; vs.forEach(function (v) { serviceForecast(v.id).forEach(function (x) { fc.push(Object.assign({ truck: v.id }, x)); }); });
+  fc.sort(function (a, b) { return a.left - b.left; });
+  h += '<div class="fl-trucks">' + vs.map(function (v) {
+    var off = unavailableOn(v.id, t), odo = odometerOf(v.id), sf = serviceForecast(v.id)[0], e = effInfo(v.id), n = fleetAttention(v.id),
+      fuelM = (S.data.fuel || []).filter(function (x) { return x.truck === v.id && x.date >= m0; }).reduce(function (a, x) { return a + (x.cost || 0); }, 0);
+    return '<button class="fl-truck ' + truckTone(v.id) + '" data-veh="' + esc(v.id) + '"><div class="fl-th"><span class="fl-ic">' + icon('truck', 'gi') + '</span><span class="fl-name"><b>' + esc(v.nickname || v.id) + '</b><span>' + esc(v.nickname ? v.id : '') + (v.plate ? (v.nickname ? ' · ' : '') + esc(v.plate) : '') + '</span></span>' +
+      '<span class="fl-pill ' + (off ? 'bad' : 'ok') + '">' + (off ? 'Off the road' : 'Available') + '</span></div>' +
+      '<div class="fl-nums"><div><span>Odometer</span><b>' + (odo ? F0.format(odo) : '–') + '<small> km</small></b></div><div><span>Fuel ' + MON[parseIso(t).getMonth()] + '</span><b>' + ec(fuelM) + '</b></div><div><span>Efficiency</span><b class="' + (e && e.drop ? 'neg' : '') + '">' + (e ? e.avg.toFixed(2) : '–') + '<small> km/L</small></b></div></div>' +
+      (sf ? '<div class="fl-svc"><div class="fl-svc-t"><span>' + esc(sf.type) + '</span><b class="' + (sf.left <= 500 ? 'neg' : '') + '">' + (sf.left > 0 ? F0.format(sf.left) + ' km to go' : F0.format(-sf.left) + ' km overdue') + '</b></div>' + svcBar(sf) +
+        (sf.date ? '<div class="fl-svc-d">Due around ' + nice(sf.date) + '</div>' : '') + '</div>' : '<div class="fl-svc none">No mileage service set. Add one in Maintenance & Compliance.</div>') +
+      '<div class="fl-foot ' + (n ? 'neg' : '') + '">' + (n ? n + (n === 1 ? ' item needs' : ' items need') + ' attention' : 'Nothing due in the next 14 days') + '<span class="chev">›</span></div></button>'; }).join('') + '</div>';
+  if (fc.length) h += '<div class="card fl-card"><div class="fl-h">Services coming up</div>' + fc.slice(0, 4).map(function (x) { var soon = x.left <= 1500;
+    return '<button class="sv-line" data-veh="' + esc(x.truck) + '"><span class="fl-dot ' + truckTone(x.truck) + '"></span><span class="sv-mid"><b>' + esc(x.type) + '</b><span>' + esc(truckShort(x.truck)) + ' · ' + (x.left > 0 ? F0.format(x.left) + ' km to go' : F0.format(-x.left) + ' km overdue') + '</span></span><span class="sv-date' + (soon ? ' soon' : '') + '">' + (x.date ? niceShort(x.date) : '') + '</span></button>'; }).join('') +
+    '<p class="fl-note">Dates follow how far each truck has really travelled over the last four months.</p></div>';
+  var WW = workshopStats(null), wm = Math.max.apply(null, WW.list.map(function (x) { return x.spent / x.visits; }).concat([1]));
+  if (WW.list.length) h += '<div class="card fl-card"><div class="fl-h">Workshops by cost per visit</div>' + WW.list.slice(0, 4).map(function (x, k) { var per = x.spent / x.visits; return '<div class="wk-row"><div class="wk-top"><b>' + esc(x.name) + '</b><span>' + ec(per) + '</span></div><div class="wk-bar"><span style="width:' + Math.round(per / wm * 100) + '%"' + (k === 0 && WW.list.length > 1 ? ' class="hi"' : '') + '></span></div><div class="sv-m">' + x.visits + (x.visits === 1 ? ' visit' : ' visits') + ' · ' + ec(x.spent) + ' in total</div></div>'; }).join('') + '</div>';
   h += groupMenu([{ title: 'Fleet', sub: 'Keep the trucks legal, serviced and efficient', items: [
       ['reminders', 'alarm', 'Maintenance & Compliance', 'Renewals by date and services by mileage'],
       ['fuel', 'fuel', 'Fuel & Mileage', 'Fill-ups, receipts, fuel efficiency and odometer'],
       ['trucks', 'chart', 'Fleet Performance', 'Earnings, costs, utilisation and efficiency']] }]);
-  // monthly fleet report (N6)
-  var a0 = m0, a1 = t, rows = vs.map(function (v) { var km = kmIn(v.id, a0, a1), f = facts(), sm = summarise(f, a0, a1), jobs = sm.jobs.filter(function (j) { return j.truck === v.id; });
+  // monthly fleet report: each measure side by side, with a bar so the gap between trucks shows at a glance
+  var a0 = m0, a1 = t, sm = summarise(facts(), a0, a1), rows = vs.map(function (v) { var km = kmIn(v.id, a0, a1), jobs = sm.jobs.filter(function (j) { return j.truck === v.id; });
       var fuel = (S.data.fuel || []).filter(function (x) { return x.truck === v.id && x.date >= a0 && x.date <= a1; }).reduce(function (a, x) { return a + (x.cost || 0); }, 0);
       var maint = sm.exps.filter(function (e) { return e.truck === v.id && MAINT.indexOf(e.category) >= 0; }).reduce(function (a, e) { return a + e.amount; }, 0), down = 0;
       for (var d = a0; d <= a1; d = addDays(d, 1)) if (unavailableOn(v.id, d)) down++;
       return { v: v, km: km, fuel: fuel, maint: maint, trips: jobs.length, rev: jobs.reduce(function (a, j) { return a + j.amount; }, 0), down: down }; });
-  h += '<div class="card"><h2>Fleet Report · ' + MONTH[parseIso(t).getMonth()] + ' so far</h2><div class="scroll-x"><table><thead><tr><th>Metric</th>' + rows.map(function (x) { return '<th class="n">' + esc(x.v.id.replace('DAF Truck ', 'DAF ')) + '</th>'; }).join('') + '</tr></thead><tbody>' +
-    [['Distance', function (x) { return x.km ? F0.format(x.km) + ' km' : 'Unknown'; }], ['Fuel expenditure', function (x) { return ec(x.fuel); }], ['Maintenance', function (x) { return ec(x.maint); }], ['Completed trips', function (x) { return x.trips; }],
-     ['Revenue attributed', function (x) { return ec(x.rev); }], ['Fuel cost / km', function (x) { return x.km ? ec(x.fuel / x.km) : 'Unknown'; }], ['Downtime', function (x) { return x.down + ' days'; }]].map(function (m) { return '<tr><td>' + m[0] + '</td>' + rows.map(function (x) { return '<td class="n">' + m[1](x) + '</td>'; }).join('') + '</tr>'; }).join('') +
-    '</tbody></table></div><p class="small muted">Costs come from the same fuel log and expense records used in the financial reports, so nothing is counted twice. Distance needs at least two odometer readings in the month.</p></div>';
+  var M = [['Revenue', 'rev', ec], ['Trips completed', 'trips', String], ['Distance', 'km', function (n) { return n ? F0.format(n) + ' km' : '\u2013'; }], ['Fuel', 'fuel', ec],
+    ['Fuel per km', null, function (n, x) { return x.km ? ec2(x.fuel / x.km) : '–'; }], ['Maintenance', 'maint', ec], ['Days off the road', 'down', String]];
+  h += '<div class="card fl-card"><div class="fl-rep-h"><div class="fl-h" style="margin:0">Fleet report</div><span class="fl-month">' + MONTH[parseIso(t).getMonth()] + ' so far</span></div>' +
+        '<div class="fl-rgrid" style="--n:' + rows.length + '"><span class="fl-rh0"></span>' + rows.map(function (x) { return '<span class="fl-rhd"><i class="fl-dot ' + truckTone(x.v.id) + '"></i>' + esc(x.v.nickname || x.v.id) + '</span>'; }).join('') +
+    M.map(function (m) { var mx = m[1] ? Math.max.apply(null, rows.map(function (x) { return x[m[1]]; }).concat([0])) : 0;
+      return '<span class="fl-rl">' + m[0] + '</span>' + rows.map(function (x) { var val = m[1] ? x[m[1]] : 0;
+        return '<span class="fl-rv"><b>' + m[2](val, x) + '</b><span class="fl-rb"><i class="' + truckTone(x.v.id) + '" style="width:' + (m[1] && mx ? Math.round(val / mx * 100) : 0) + '%"></i></span></span>'; }).join(''); }).join('') + '</div>' +
+    '<p class="fl-note">Fuel and maintenance come from the same records as the financial reports, so nothing is counted twice. Distance needs at least two odometer readings in the month.</p></div>';
   $('view').innerHTML = h; bindGo();
   qa('[data-veh]').forEach(function (b) { b.onclick = function () { S.vTab = b.dataset.perf ? 'perf' : 'overview'; go('vehicle', b.dataset.veh); }; });
 };
@@ -2165,10 +2181,10 @@ VIEWS.vehicle = function () {
   $('title').textContent = v.id;
   var t = today(), odo = odometerOf(v.id), off = unavailableOn(v.id, t), ro = isViewOnly(), tab = S.vTab, f = facts();
   var h = '<div class="card"><div class="veh-h"><div class="veh-ic">' + icon('truck', 'gi') + '</div><div><b style="font-size:1.15rem">' + esc(truckName(v.id)) + '</b><div class="small muted">' + esc([v.make, v.model, v.year].filter(Boolean).join(' ') || 'DAF') + '</div></div><span class="pill ' + (off ? 'Overdue' : 'Paid') + '">' + (off ? 'Off the road' : 'Available') + '</span></div>' +
-    '<div class="ins-chips tabs-row" style="margin-top:12px">' + (window.PREVIEW ? [['overview', 'Overview'], ['perf', 'Performance'], ['service', 'Maintenance'], ['docs', 'Documents'], ['incidents', 'Incidents'], ['jobs', 'Jobs & Costs'], ['replace', 'Value']] : [['overview', 'Overview'], ['service', 'Service'], ['docs', 'Documents'], ['incidents', 'Incidents'], ['jobs', 'Jobs & Costs']]).map(function (o) { return '<button class="chip" data-vt="' + o[0] + '" aria-pressed="' + (tab === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
+    '<div class="ins-chips tabs-row" style="margin-top:12px">' + [['overview', 'Overview'], ['perf', 'Performance'], ['service', 'Maintenance'], ['docs', 'Documents'], ['incidents', 'Incidents'], ['jobs', 'Jobs & Costs'], ['replace', 'Value']].map(function (o) { return '<button class="chip" data-vt="' + o[0] + '" aria-pressed="' + (tab === o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div></div>';
   if (tab === 'overview') {
     var days = []; for (var k = 0; k < 14; k++) days.push(addDays(t, k));
-    var ns = nextService(v.id), sf0 = window.PREVIEW ? serviceForecast(v.id)[0] : null;
+    var ns = nextService(v.id), sf0 = serviceForecast(v.id)[0];
     if (sf0 && sf0.date) h += '<button class="fp-next" data-vt="service">' + icon('sliders', 'gi-inline') + '<span><b>' + esc(sf0.type) + '</b> due around ' + nice(sf0.date) + '</span><span class="sv-m">' + F0.format(Math.max(0, sf0.left)) + ' km</span></button>';
     h += '<div class="card"><h2>Identification</h2><table><tbody>' + [['Registration', v.plate || 'To be recorded'], ['Manufacturer', v.make || 'To be recorded'], ['Model', v.model || 'To be recorded'], ['Year', v.year || 'To be recorded'], ['VIN / chassis', v.vin || 'To be recorded'], ['Current odometer', odo ? F0.format(odo) + ' km (latest fuel entry)' : 'Not recorded'], ['Next service', ns ? F0.format(ns.r.dueKm) + ' km · ' + F0.format(ns.left) + ' km to go' : 'Not set']].map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + esc(String(r[1])) + '</td></tr>'; }).join('') + '</tbody></table>' +
       (isAdmin() ? '<p class="small muted">Edit these under Business Settings → Vehicles.</p>' : '') + '</div>' +
@@ -2207,21 +2223,21 @@ VIEWS.vehicle = function () {
         '<div class="rp-pct">' + Math.round(share * 100) + '%</div><div class="rp-sub">of the truck\u2019s value spent on repairs this year</div>' +
         '<div class="rp-verdict ' + R.verdict[0] + '">' + R.verdict[1] + '</div><p class="fp-note" style="text-align:center">' + R.verdict[2] + '</p></div>' +
         '<div class="fp-tilecard"><div><span>Value today</span><b>' + ec(R.value) + '</b></div><div><span>Age</span><b>' + R.age.toFixed(1) + ' yrs</b></div><div><span>Repairs this year</span><b>' + ec(R.thisYr) + '</b></div><div><span>Year before</span><b>' + ec(R.lastYr) + '</b></div></div>' +
-        '<p class="fp-note">Bought ' + nice(R.bought) + ' for ' + ec(R.price) + '. Value falls evenly over a ' + R.life + '-year working life to ' + R.resid + '%.' + (R.demo ? ' Example figures until the purchase details are entered.' : '') + '</p>' + (isAdmin() ? '<button class="btn quiet block" id="vBuy">Purchase details</button>' : '');
+        '<p class="fp-note">Bought ' + nice(R.bought) + ' for ' + ec(R.price) + '. Value falls evenly over a ' + R.life + '-year working life to ' + R.resid + '%.' + '</p>' + (isAdmin() ? '<button class="btn quiet block" id="vBuy">Purchase details</button>' : '');
     }
   } else if (tab === 'service') {
     // what is coming up, from the truck's real mileage
-    var sf = window.PREVIEW ? serviceForecast(v.id) : [], kpd = kmPerDay(v.id);
+    var sf = serviceForecast(v.id), kpd = kmPerDay(v.id);
     if (sf.length) h += '<div class="card"><div class="fp-h">Coming up</div>' + sf.map(function (x) { var span = Math.max(1, x.left + 0.0001), used = x.left <= 0 ? 1 : Math.max(0.04, 1 - x.left / Math.max(x.left, 10000));
       return '<div class="sv-row"><div class="sv-top"><b>' + esc(x.type) + '</b><span class="sv-date' + (x.days != null && x.days <= 14 ? ' soon' : '') + '">' + (x.date ? nice(x.date) : '\u2013') + '</span></div><div class="sv-bar"><span style="width:' + Math.round(used * 100) + '%"></span></div><div class="sv-m">' + (x.left > 0 ? F0.format(x.left) + ' km to go' : F0.format(-x.left) + ' km overdue') + ' \u00b7 due at ' + F0.format(x.dueKm) + ' km</div></div>'; }).join('') +
       '<p class="fp-note">Dates follow how far this truck really travels, about ' + F0.format(Math.round(kpd)) + ' km a day.</p></div>';
     // which workshops, and what is still under warranty
-    var W = window.PREVIEW ? workshopStats(v.id) : { list: [], parts: [] }, wmax = Math.max.apply(null, W.list.map(function (x) { return x.spent / x.visits; }).concat([1]));
+    var W = workshopStats(v.id), wmax = Math.max.apply(null, W.list.map(function (x) { return x.spent / x.visits; }).concat([1]));
     if (W.list.length) h += '<div class="card"><div class="fp-h">Workshops</div>' + W.list.map(function (x, k) { var per = x.spent / x.visits;
       return '<div class="wk-row"><div class="wk-top"><b>' + esc(x.name) + '</b><span>' + ec(per) + '<small> a visit</small></span></div><div class="wk-bar"><span style="width:' + Math.round(per / wmax * 100) + '%"' + (k === 0 ? ' class="hi"' : '') + '></span></div><div class="sv-m">' + x.visits + (x.visits === 1 ? ' visit' : ' visits') + ' \u00b7 ' + ec(x.spent) + ' in total' + (x.hours ? ' \u00b7 ' + (x.hours / x.visits / 24).toFixed(1) + ' days off the road each time' : '') + '</div></div>'; }).join('') + '</div>';
     if (W.parts.length) h += '<div class="card"><div class="fp-h">Warranties</div><div class="wr-chips">' + W.parts.map(function (x) { var live = x.until >= today(), dl = Math.round((parseIso(x.until) - parseIso(today())) / 864e5);
       return '<div class="wr-chip ' + (live ? 'live' : 'gone') + '">' + icon('shield', 'gi-inline') + '<div><b>' + esc(x.part) + '</b><span>' + (live ? dl + ' days left' : 'Expired ' + nice(x.until)) + ' \u00b7 ' + esc(x.workshop) + '</span></div></div>'; }).join('') + '</div></div>';
-    if (window.PREVIEW) h += '<div class="fp-h" style="margin:16px 4px 8px">Service history</div>';
+    if (sf.length || W.list.length || W.parts.length) h += '<div class="fp-h" style="margin:16px 4px 8px">Service history</div>';
     var svc = S.data.expenses.filter(function (e) { return !e.void && e.truck === v.id && MAINT.indexOf(e.category) >= 0; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     h += (ro ? '' : '<button class="btn gold block" id="vSvc" style="margin-bottom:12px">+ Add service record</button>') + (svc.length ? svc.map(function (e) {
       return '<button class="card svc" data-exp="' + e.id + '"><div class="cu-top"><b>' + esc(e.jobType || e.category) + '</b><b>' + ec2(e.amount) + '</b></div><span class="small muted">' + nice(e.date) + (e.workshop ? ' · ' + esc(e.workshop) : '') + (e.odometer ? ' · ' + F0.format(e.odometer) + ' km' : '') + '</span>' +
@@ -2251,7 +2267,10 @@ VIEWS.vehicle = function () {
   if ($('vBuy')) $('vBuy').onclick = function () {
     openSheet('Purchase details', '<label class="f"><span>Price paid (EC$)</span><input id="pbP" inputmode="decimal" value="' + esc(v.purchasePrice || '') + '"></label><label class="f"><span>Date bought</span><input id="pbD" type="date" value="' + esc(v.purchaseDate || '') + '"></label>' +
       '<div class="cols"><label class="f"><span>Working life (years)</span><input id="pbL" inputmode="numeric" value="' + esc(v.lifeYears || 10) + '"></label><label class="f"><span>Value left at the end (%)</span><input id="pbR" inputmode="numeric" value="' + esc(v.residualPct != null ? v.residualPct : 20) + '"></label></div>', 'Save');
-    $('sheetGo').onclick = function () { if (window.PREVIEW) { closeSheet(); toast('Saved (preview: not saved).'); return; } };
+    $('sheetGo').onclick = function () {
+      var p = num($('pbP').value), d = $('pbD').value; if (!p || !d) return toast('Enter the price paid and the date bought.', true);
+      var list = vehicles().map(function (x) { return x.id !== v.id ? x : Object.assign({}, x, { purchasePrice: p, purchaseDate: d, lifeYears: $('pbL').value, residualPct: $('pbR').value }); });
+      api('saveSettings', { settings: { vehicles: list } }, 'Saving\u2026').then(function () { closeSheet(); toast('Purchase details saved.'); render(); }).catch(function () {}); };
   };
   qa('[data-dinv]').forEach(function (b) { b.onclick = function () { go('invoice', b.dataset.dinv); }; });
   qa('[data-exp]').forEach(function (b) { b.onclick = function () { var e = S.data.expenses.find(function (x) { return x.id === b.dataset.exp; }); if (e) (MAINT.indexOf(e.category) >= 0 ? serviceEditor(v.id, e) : expenseEditor(e)); }; });
@@ -2282,6 +2301,7 @@ function serviceEditor(truck, e) {
     '<div class="cols"><label class="f"><span>Date</span><input type="date" id="sD" value="' + v(e.date || today()) + '"></label><label class="f"><span>Type of work</span><select id="sJ">' + opts(SERVICE_TYPES.map(function (x) { return x[0]; }), e.jobType || 'Service') + '</select></label></div>' +
     '<label class="f"><span>Workshop</span><input id="sW" value="' + v(e.workshop) + '" placeholder="e.g. Kingstown Diesel"></label>' +
     '<label class="f"><span>What was done</span><input id="sDesc" value="' + v(e.description) + '" placeholder="Engine oil and filter service"></label>' +
+    '<label class="f"><span>Warranty on this work (months, optional)</span><input id="sWar" inputmode="numeric" value="' + v(e.warrantyMonths || '') + '" placeholder="e.g. 12 for a rebuilt gearbox"></label>' +
     '<div class="cols"><label class="f"><span>Parts (EC$)</span><input id="sP" inputmode="decimal" value="' + v(e.parts || '') + '"></label><label class="f"><span>Labour (EC$)</span><input id="sL" inputmode="decimal" value="' + v(e.labour || '') + '"></label></div>' +
     '<div class="cols"><label class="f"><span>Other (EC$)</span><input id="sOt" inputmode="decimal" value="' + v(e.other || '') + '" placeholder="e.g. towing, transport"></label><label class="f"><span>Total cost (EC$)</span><input id="sT" inputmode="decimal" value="' + v(e.amount || '') + '"></label></div>' +
     '<p class="small muted" style="margin-top:-6px">The total adds up parts, labour and other automatically. It is the amount counted in every report.</p>' +
@@ -2316,7 +2336,7 @@ function serviceEditor(truck, e) {
     if (br && Math.abs(tot - br) > 0.005 && !confirm('The total (' + ec2(tot) + ') is not the same as parts + labour + other (' + ec2(br) + '). Save the total as entered?')) return;
     var cat = (SERVICE_TYPES.find(function (x) { return x[0] === $('sJ').value; }) || ['', 'Maintenance'])[1];
     api('saveExpense', { expense: { id: e.id, date: $('sD').value, truck: truck, category: cat, description: $('sDesc').value || $('sJ').value, amount: tot, method: $('sM').value, paidBy: $('sPB').value, notes: e.notes || '',
-      workshop: $('sW').value, jobType: $('sJ').value, parts: $('sP').value, labour: $('sL').value, other: $('sOt').value, odometer: e.odometer || '',
+      workshop: $('sW').value, warrantyMonths: $('sWar').value, jobType: $('sJ').value, parts: $('sP').value, labour: $('sL').value, other: $('sOt').value, odometer: e.odometer || '',
       offFrom: $('sOF').value, offTo: $('sOB').value, downtimeHours: dt.hours, daysOff: dt.days } }, 'Saving…')
       .then(function (res) {
         var upd = $('sNext') && $('sNext').checked ? rems.map(function (r) { return api('saveReminder', { reminder: Object.assign({}, r, { dueKm: odometerOf(truck) + r.everyKm }) }); }) : [];
@@ -4134,23 +4154,47 @@ function fuelStats(truck, from, to) {
     odometer: logs.length ? logs[logs.length - 1].odometer : null };
 }
 function odometerOf(truck) { var s = fuelStats(truck, null, null); return s.odometer; }
+S.fuelTruck = 'all';
+/** Km per litre for one fill-up: distance since the truck's previous fill divided by these litres (full fills only). */
+function fillKmL(f) {
+  if (f.full === false || !f.odometer || !f.litres) return null;
+  var prev = (S.data.fuel || []).filter(function (x) { return x.truck === f.truck && x.odometer > 0 && x.odometer < f.odometer; }).sort(function (a, b) { return b.odometer - a.odometer; })[0];
+  return prev ? (f.odometer - prev.odometer) / f.litres : null;
+}
 VIEWS.fuel = function () {
-  var r = periodRange(S.period);
-  var h = periodControl(render) + '<div class="toolbar"><button class="btn gold" id="addFuel">+ Log a fill-up</button></div>';
-  h += TRUCKS.map(function (t) {
-    var s = fuelStats(t, r.from, r.to);
-    return '<div class="card"><div class="card-head"><h2 style="margin:0">' + esc(t) + '</h2><span class="kicker">' + (s.odometer ? F0.format(s.odometer) + ' km' : 'no readings yet') + '</span></div>' +
-      '<table><tbody><tr><td>Fuel efficiency</td><td class="n"><b>' + (s.kmPerL ? s.kmPerL.toFixed(2) + ' km/L' : '–') + '</b></td><td>Cost per km</td><td class="n">' + (s.costPerKm ? ec2(s.costPerKm) : '–') + '</td></tr>' +
-      '<tr><td>Distance</td><td class="n">' + (s.km ? F0.format(s.km) + ' km' : '–') + '</td><td>Fill-ups</td><td class="n">' + s.inRange.length + '</td></tr>' +
-      '<tr><td>Litres</td><td class="n">' + F0.format(s.litresTotal) + '</td><td>Spent</td><td class="n">' + ec(s.costTotal) + '</td></tr></tbody></table></div>'; }).join('');
-  var logs = (S.data.fuel || []).filter(function (f) { return within(f.date, r.from, r.to); }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.odometer - a.odometer; });
-  h += '<div class="card flush"><ul class="list">' + (logs.length ? logs.map(function (f) {
-    return '<li><button class="row-btn" data-fu="' + f.id + '"><span class="t">' + esc(f.truck) + ' · ' + f.litres + ' L</span><span class="a">' + (f.cost ? ec2(f.cost) : '') + '</span>' +
-      '<span class="m">' + nice(f.date) + ' · ' + F0.format(f.odometer) + ' km' + (f.station ? ' · ' + esc(f.station) : '') + (f.full === false ? ' · part fill' : '') + '</span><span class="m">' + esc(f.createdBy || '') + '</span></button></li>'; }).join('')
-    : '<li class="empty">No fill-ups logged in this period. Log each fill-up with the odometer reading to track fuel efficiency and mileage-based servicing.</li>') + '</ul></div>' +
-    '<p class="small muted">Efficiency uses the full-tank method: the distance since the last fill-up divided by the litres needed to fill up again. Fuel logged here is for tracking; the cost of fuel still goes on each job or as a running expense, so it is not counted twice.</p>';
+  var r = periodRange(S.period), vs = vehicles().filter(function (v) { return v.active !== false; }), sel = S.fuelTruck;
+  if (sel !== 'all' && !vs.some(function (v) { return v.id === sel; })) sel = S.fuelTruck = 'all';
+  var ids = sel === 'all' ? vs.map(function (v) { return v.id; }) : [sel], st = ids.map(function (id) { return { id: id, s: fuelStats(id, r.from, r.to) }; });
+  var tot = st.reduce(function (a, x) { a.cost += x.s.costTotal; a.l += x.s.litresTotal; a.n += x.s.inRange.length; a.km += x.s.km; a.effL += x.s.kmPerL ? x.s.km / x.s.kmPerL : 0; return a; }, { cost: 0, l: 0, n: 0, km: 0, effL: 0 });
+  var h = periodControl(render);
+  if (vs.length > 1) h += '<div class="fu-filter">' + [['all', 'All trucks']].concat(vs.map(function (v) { return [v.id, v.nickname || v.id]; })).map(function (o) {
+    return '<button data-fsel="' + esc(o[0]) + '" aria-pressed="' + (sel === o[0]) + '">' + (o[0] !== 'all' ? '<i class="fl-dot ' + truckTone(o[0]) + '"></i>' : '') + esc(o[1]) + '</button>'; }).join('') + '</div>';
+  h += '<div class="fu-hero"><div class="fu-top"><span class="fl-k">' + (sel === 'all' ? 'Fuel bought' : esc(truckShort(sel))) + ' · ' + esc(periodLabel(S.period)) + '</span></div>' +
+    '<div class="fu-big">' + ec(tot.cost) + '</div>' +
+    '<div class="fu-tiles"><div><span>Litres</span><b>' + F0.format(tot.l) + '</b></div><div><span>Fill-ups</span><b>' + tot.n + '</b></div><div><span>km / L</span><b>' + (tot.effL ? (tot.km / tot.effL).toFixed(2) : '–') + '</b></div><div><span>Per litre</span><b>' + (tot.l ? ec2(tot.cost / tot.l) : '–') + '</b></div></div>' +
+    '<button class="btn gold block fu-add" id="addFuel">+ Log a fill-up</button></div>';
+  if (sel === 'all' && vs.length > 1) h += '<div class="fu-trucks">' + st.map(function (x) { var s = x.s, v = vehicles().find(function (y) { return y.id === x.id; }) || {};
+    return '<button class="fu-truck ' + truckTone(x.id) + '" data-fsel="' + esc(x.id) + '"><div class="fu-th"><b>' + esc(v.nickname || x.id) + '</b><span>' + esc(v.nickname ? x.id : '') + '</span></div>' +
+      '<div class="fu-amt">' + ec(s.costTotal) + '</div><div class="fu-sub">' + F0.format(s.litresTotal) + ' L · ' + s.inRange.length + (s.inRange.length === 1 ? ' fill-up' : ' fill-ups') + '</div>' +
+      '<div class="fu-mini"><div><span>km/L</span><b>' + (s.kmPerL ? s.kmPerL.toFixed(2) : '–') + '</b></div><div><span>Per km</span><b>' + (s.costPerKm ? ec2(s.costPerKm) : '–') + '</b></div></div>' +
+      '<div class="fu-odo">' + (s.odometer ? F0.format(s.odometer) + ' km on the clock' : 'No readings yet') + '</div></button>'; }).join('') + '</div>';
+  if (sel !== 'all') { var e = effInfo(sel), s1 = st[0].s;
+    h += '<div class="card fl-card"><div class="fl-h">Fuel efficiency</div>' + (e && e.series.length >= 2 ? '<div class="eff-hero"><div><b>' + e.last.kmL.toFixed(2) + '</b><span>km per litre, last fill-up</span></div><span class="eff-pill ' + (e.drop ? 'bad' : 'good') + '">' + (e.drop ? '▼ ' + Math.round((1 - e.last.kmL / e.avg) * 100) + '% below usual' : 'Normal') + '</span></div>' +
+      sparkline(e.series.slice(-12).map(function (x) { return { v: x.kmL, bad: x.kmL < e.avg * 0.85 }; }), { label: 'Kilometres per litre at each fill-up' }) : '<p class="fl-note">The chart appears after two fill-ups with odometer readings.</p>') +
+      '<div class="fu-mini wide"><div><span>Distance</span><b>' + (s1.km ? F0.format(s1.km) + ' km' : '–') + '</b></div><div><span>Cost per km</span><b>' + (s1.costPerKm ? ec2(s1.costPerKm) : '–') + '</b></div><div><span>Odometer</span><b>' + (s1.odometer ? F0.format(s1.odometer) : '–') + '</b></div></div></div>'; }
+  var logs = (S.data.fuel || []).filter(function (f) { return within(f.date, r.from, r.to) && ids.indexOf(f.truck) >= 0; }).sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : b.odometer - a.odometer; });
+  h += '<div class="fu-lh"><span class="fl-h" style="margin:0">Fill-ups</span><span>' + logs.length + '</span></div>';
+  if (!logs.length) h += '<div class="card empty">No fill-ups logged in this period. Log each fill-up with the odometer reading to track efficiency and mileage-based servicing.</div>';
+  var groups = []; logs.forEach(function (f) { var k = f.date.slice(0, 7), g = groups[groups.length - 1]; if (!g || g.k !== k) groups.push(g = { k: k, rows: [], cost: 0, l: 0 }); g.rows.push(f); g.cost += f.cost || 0; g.l += f.litres || 0; });
+  h += groups.map(function (g) { var d0 = parseIso(g.k + '-01');
+    return '<div class="fu-mh"><b>' + MONTH[d0.getMonth()] + ' ' + d0.getFullYear() + '</b><span>' + ec(g.cost) + ' · ' + F0.format(g.l) + ' L</span></div><div class="card flush fu-list">' + g.rows.map(function (f) { var d = parseIso(f.date), k = fillKmL(f);
+      return '<button class="fu-row" data-fu="' + f.id + '"><span class="fu-date ' + truckTone(f.truck) + '"><b>' + d.getDate() + '</b><i>' + MON[d.getMonth()] + '</i></span>' +
+        '<span class="fu-mid"><b>' + esc(truckShort(f.truck)) + '<em>' + f.litres + ' L</em></b><span>' + F0.format(f.odometer) + ' km' + (f.station ? ' · ' + esc(f.station) : '') + (f.full === false ? ' · part fill' : '') + ((f.attachments || []).length ? ' · receipt' : '') + '</span></span>' +
+        '<span class="fu-r"><b>' + (f.cost ? ec(f.cost) : '–') + '</b><span>' + (k ? k.toFixed(2) + ' km/L' : f.cost && f.litres ? ec2(f.cost / f.litres) + '/L' : '') + '</span></span></button>'; }).join('') + '</div>'; }).join('');
+  h += '<p class="fl-note">Efficiency uses the full-tank method: the distance since the last fill-up divided by the litres needed to fill up again. Fuel logged here is for tracking; its cost still goes on each job or as a running expense, so it is not counted twice.</p>';
   $('view').innerHTML = h;
-  $('addFuel').onclick = function () { fuelEditor(); };
+  $('addFuel').onclick = function () { fuelEditor(sel !== 'all' ? { truck: sel } : null); };
+  qa('[data-fsel]').forEach(function (b) { b.onclick = function () { S.fuelTruck = b.dataset.fsel; render(); window.scrollTo(0, 0); }; });
   qa('[data-fu]').forEach(function (b) { b.onclick = function () { fuelEditor(S.data.fuel.find(function (f) { return f.id === b.dataset.fu; })); }; });
 };
 function fuelEditor(f) {
