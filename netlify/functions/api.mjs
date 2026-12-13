@@ -254,6 +254,25 @@ export default async (req) => {
       await sendMail({ to: db.settings.email || mailFrom(), customer: true, fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text });
       return json({ ok: true, result: { to: db.settings.email || mailFrom() } });
     }
+    if (action === 'sendSampleReceipt') {
+      if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
+      const M = await import('../lib/mail.mjs');
+      if (!M.businessMailConfigured()) throw new AppError('The business email is not set up yet.');
+      const want = String(body.to || '').trim();
+      if (want && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(want)) throw new AppError('That email address does not look right.');
+      const { db } = await readDb();
+      // the most recent paid invoice makes the most realistic sample
+      let best = null; (db.invoices || []).filter(i => !i.void && i.payments && i.payments.length).forEach(i => i.payments.forEach(p => { if (!best || p.date > best.p.date) best = { inv: i, p }; }));
+      if (!best) throw new AppError('No invoice has been paid yet, so there is nothing to show in a sample.');
+      const c = db.clients.find(x => x.id === best.inv.clientId) || { name: 'Customer' };
+      const CM = await import('../lib/customer-mail.mjs'), SP = await import('../lib/statementpdf.mjs'), ST = await import('../lib/statements.mjs');
+      const m = CM.receiptEmail(db, c, best.inv, best.p, ST.accountUrl(c));
+      const pdf = SP.buildReceiptPdf(db, c, best.inv, best.p, await logoDataUrl());
+      const to = want || db.settings.email || mailFrom();
+      await M.sendMail({ to, customer: true, businessOnly: true, fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text,
+        attachments: [{ filename: 'Receipt ' + String(best.inv.no).padStart(3, '0') + '.pdf', content: pdf, contentType: 'application/pdf' }] });
+      return json({ ok: true, result: { to, name: c.name } });
+    }
     if (action === 'sendStatementNow' || action === 'sendSampleStatement') {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
       const M = await import('../lib/mail.mjs');
@@ -345,7 +364,7 @@ export default async (req) => {
 
     // ---- email: backups and year-end pack (Developer only, except downloading the pack) ----
     if (action === 'emailStatus') { const M = await import('../lib/mail.mjs'), staff = ['owner', 'member', 'admin'].includes(user.role);
-      return json({ ok: true, configured: mailConfigured(), from: staff ? mailFrom() : '', business: M.businessMailConfigured(), businessFrom: staff ? M.businessFrom() : '' }); }
+      return json({ ok: true, configured: mailConfigured(), from: staff ? mailFrom() : '', business: M.businessMailConfigured(), businessFrom: staff ? M.businessFrom() : '', bounceWatch: !!env('RESEND_WEBHOOK_SECRET') }); }
     if (action === 'backupStatus') { if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403); return json({ ok: true, drive: driveConfigured(), email: mailConfigured() }); }
     if (['sendTestEmail', 'sendYearEnd', 'sendBackupNow'].includes(action)) {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
@@ -399,6 +418,7 @@ export default async (req) => {
           try { const out = await runTool(c.name, c.input || {}, { user, allow }, { readDb, mutate }); results.push({ type: 'tool_result', tool_use_id: c.id, content: JSON.stringify(out) }); }
           catch (e) { if (!(e instanceof AppError)) console.error(e); results.push({ type: 'tool_result', tool_use_id: c.id, is_error: true, content: e instanceof AppError ? e.message : 'The app could not complete that: ' + (e && e.message || 'error') }); }
         }
+        try { const R = await import('../lib/receipts.mjs'); await R.flushReceipts({ readDb, mutate }); } catch (e) { console.error('receipts', e.message); }
         const fresh = await readDb(), me = fresh.db.users.find(u => u.id === user.id) || user;
         return json({ ok: true, results, data: clientView(fresh.db, me) });
       }
@@ -484,10 +504,12 @@ export default async (req) => {
     if (user.role === 'driver' && DRIVER_ACTIONS.indexOf(action) < 0) throw new AppError('Your access does not include that. Ask the office.', 403);
     if (user.role === 'other' && OTHER_ACTIONS.indexOf(action) < 0) throw new AppError('Your access is view only.', 403);
     if (action === 'revokeSession') body.current = user._sid || '';
-    const { db, result } = await mutate(db => {
+    let { db, result } = await mutate(db => {
       const me = db.users.find(u => u.id === user.id);
       return handler(db, me, body);
     });
+    // A payment was recorded: email the customer their receipt now (never blocks the save)
+    if ((db.receiptQueue || []).length) { try { const R = await import('../lib/receipts.mjs'); await R.flushReceipts({ readDb, mutate }); ({ db } = await readDb()); } catch (e) { console.error('receipts', e.message); } }
     const me = db.users.find(u => u.id === user.id);
     Object.defineProperty(me, '_sid', { value: user._sid || '', enumerable: false, configurable: true });
     if (action === 'deleteWebItem' && result && result.fileId) { try { await getStore({ name: 'til-files', consistency: 'strong' }).delete(result.fileId); } catch (e) {} }

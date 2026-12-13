@@ -2,6 +2,7 @@
 // how old the debt is, and payment instructions. Attached to the monthly statement email.
 import { jsPDF } from 'jspdf';
 import { fullDate } from './customer-mail.mjs';
+import * as Calc from './calc.mjs';
 
 const f2 = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -76,5 +77,55 @@ export function buildStatementPdf(db, client, data, logo) {
   const pages = doc.getNumberOfPages();
   for (let p = 1; p <= pages; p++) { doc.setPage(p); doc.setDrawColor(RULE[0], RULE[1], RULE[2]); doc.line(M, H - 58, W - M, H - 58);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8); color(MUTED); T('Statement for ' + client.name + '   ' + p + ' of ' + pages, W - M, H - 44, { align: 'right' }); T(site, M, H - 44); }
+  return Buffer.from(doc.output('arraybuffer'));
+}
+
+/** A payment receipt in the same style: what was paid, for which invoice, and that it is settled. */
+export function buildReceiptPdf(db, client, inv, pay, logo) {
+  const s = db.settings, doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const W = 595.28, H = 841.89, M = 48;
+  const NAVY = [1, 18, 59], GOLD = [245, 166, 35], INK = [27, 35, 51], MUTED = [107, 117, 136], RULE = [221, 226, 234], GREEN = [46, 125, 50], PAPER = [244, 246, 250];
+  const clean = t => String(t == null ? '' : t).replace(/→/g, 'to').replace(/[–—]/g, '-').replace(/[^\x00-\xFF]/g, '');
+  const fill = k => doc.setFillColor(k[0], k[1], k[2]), color = k => doc.setTextColor(k[0], k[1], k[2]);
+  const T = (t, x, y, o) => doc.text(clean(t), x, y, o);
+  const ref = '#' + String(inv.no).padStart(3, '0');
+
+  fill(NAVY); doc.rect(0, 0, W, 150, 'F'); fill(GOLD); doc.rect(0, 150, W, 4, 'F');
+  if (logo && s.docShowLogo !== false) { try { doc.addImage(logo, 'PNG', M - 8, 14, 122, 122); } catch (e) {} }
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(30); doc.setTextColor(255, 255, 255); T('RECEIPT', W - M, 66, { align: 'right' });
+  doc.setFontSize(12); color(GOLD); T('Invoice ' + ref, W - M, 88, { align: 'right' });
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(201, 210, 227); T('Received ' + fullDate(pay.date), W - M, 108, { align: 'right' });
+
+  let y = 196;
+  const block = (x, label, name, lines) => { doc.setFont('helvetica', 'bold'); doc.setFontSize(8); color(MUTED); T(label, x, y);
+    doc.setFontSize(12.5); color(INK); T(name, x, y + 20); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); let yy = y + 38;
+    lines.forEach(l => { T(l, x, yy); yy += 14; }); return yy; };
+  const y1 = block(M, 'FROM', s.businessName, [s.phone, s.email].concat(String(s.address || '').split('\n')).filter(Boolean));
+  const y2 = block(W / 2 + 10, 'RECEIVED FROM', client.name, [client.phone, client.email].concat(String(client.address || '').split('\n')).filter(Boolean));
+  y = Math.max(y1, y2) + 22;
+
+  fill([234, 247, 236]); doc.rect(M, y, W - 2 * M, 74, 'F'); fill([63, 174, 84]); doc.rect(M, y, 5, 74, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); color(GREEN); T('AMOUNT RECEIVED', M + 20, y + 22, { charSpace: 0.8 });
+  doc.setFontSize(26); color(NAVY); T('EC$' + f2(pay.amount), M + 20, y + 54);
+  doc.setFontSize(12); color(GREEN); T('PAID IN FULL', W - M - 20, y + 44, { align: 'right' });
+  y += 100;
+
+  const rows = [['Invoice', ref], ['Invoice date', fullDate(inv.issueDate)], ['Invoice total', 'EC$' + f2(Calc.invTotal(inv))],
+    ['Payment date', fullDate(pay.date)], ['Payment method', pay.method || ''], pay.note ? ['Reference', pay.note] : null, ['Balance remaining', 'EC$0.00']].filter(Boolean);
+  rows.forEach((r, k) => { doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5); color(MUTED); T(r[0], M, y + 16);
+    doc.setFont('helvetica', k === rows.length - 1 ? 'bold' : 'normal'); color(INK); T(r[1], W - M, y + 16, { align: 'right' });
+    y += 28; doc.setDrawColor(RULE[0], RULE[1], RULE[2]); doc.setLineWidth(0.8); doc.line(M, y, W - M, y); });
+  y += 24;
+
+  const lines = (inv.lines || []).map(l => [l.date ? fullDate(l.date) : '', clean(l.route ? l.route : (l.title || '')), l.load || ''].filter(Boolean).join('  |  ')).filter(Boolean);
+  if (lines.length) { doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5); color(MUTED); T('WORK COVERED BY THIS PAYMENT', M, y); y += 16;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(INK); lines.slice(0, 14).forEach(l => { T(l, M, y); y += 14; }); y += 10; }
+
+  fill(PAPER); doc.rect(M, y, W - 2 * M, 44, 'F'); doc.setFont('helvetica', 'normal'); doc.setFontSize(10); color(INK);
+  T('Thank you for your business. Please keep this receipt for your records.', M + 16, y + 27);
+
+  const site = s.website ? String(s.website).replace(/^https?:\/\//, '').replace(/\/$/, '') : 'tranislandlogistics.com';
+  doc.setDrawColor(RULE[0], RULE[1], RULE[2]); doc.line(M, H - 58, W - M, H - 58);
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(8); color(MUTED); T(site, M, H - 44); T('Receipt for invoice ' + ref, W - M, H - 44, { align: 'right' });
   return Buffer.from(doc.output('arraybuffer'));
 }

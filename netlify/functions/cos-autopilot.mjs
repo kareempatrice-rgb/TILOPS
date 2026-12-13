@@ -21,6 +21,8 @@ async function notifyPartners(db, payload) {
 }
 
 export default async () => {
+  // Safety net: any payment receipt that could not be emailed at the time goes out now
+  try { const R = await import('../lib/receipts.mjs'); await R.flushReceipts({ readDb, mutate }); } catch (e) { console.error('receipts', e.message); }
   const { db } = await readDb(), t = svgToday(), ap = Object.assign({ briefTime: '07:00' }, db.settings.autopilot || {});
   const due = svgHour() >= parseInt(String(ap.briefTime || '07:00').slice(0, 2), 10);
   const done = [];

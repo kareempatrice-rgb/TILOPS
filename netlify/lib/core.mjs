@@ -487,7 +487,7 @@ function upsertClient(db, c, user) {
   if (!client) { client = { id: newId('c') }; db.clients.push(client); }
   client.name = name;
   if (c.phone !== undefined) client.phone = str(c.phone, 40);
-  if (c.email !== undefined) client.email = str(c.email, 120);
+  if (c.email !== undefined) { const e = str(c.email, 120); if (e.toLowerCase() !== String(client.email || '').toLowerCase()) { delete client.emailBounce; } client.email = e; } // a new address clears any bounce flag
   if (c.address !== undefined) client.address = str(c.address, 200);
   if (c.notes !== undefined) client.notes = str(c.notes, 500);
   stamp(client, user, isNew);
@@ -581,6 +581,8 @@ export const actions = {
       details: ['Received ' + shortDate(p.date) + ' by ' + p.method + (p.note ? ' (' + p.note + ')' : ''), 'Invoice now paid in full',
         (days <= 0 ? 'Paid the same day it was issued' : 'Paid ' + days + (days === 1 ? ' day' : ' days') + ' after it was issued') + (late == null ? '' : late > 0 ? ', ' + late + (late === 1 ? ' day' : ' days') + ' late' : late < 0 ? ', ' + (-late) + (late === -1 ? ' day' : ' days') + ' early' : ', on the due date')] });
     if (calcBalance(inv) <= 0.009) { inboxClose(db, 'col:' + inv.id, 'Paid'); if (apMode(db, 'transfer') === 'approve') apTransferItem(db, inv); }
+    // The customer's "payment received" email goes out straight after this is saved (lib/receipts.mjs)
+    if (!(db.settings.receipts && db.settings.receipts.on === false)) db.receiptQueue = (db.receiptQueue || []).concat([{ invoiceId: inv.id, paymentId: p.id, at: p.at, tries: 0 }]);
     return { id: p.id };
   },
 
@@ -590,6 +592,7 @@ export const actions = {
     if (!p) throw new AppError('Payment not found.');
     assertOpen(db, [p.date]);
     inv.payments = inv.payments.filter(x => x.id !== paymentId);
+    db.receiptQueue = (db.receiptQueue || []).filter(q => q.paymentId !== paymentId);
     stamp(inv, user, false);
     audit(db, user, 'Removed payment of ' + money(p.amount) + ' from ' + invRef(inv) + ' (' + clientName(db, inv.clientId) + ')', invRef(inv), { kind: 'payment', id: inv.id,
       details: ['The payment was dated ' + shortDate(p.date) + ', by ' + p.method + (p.by ? ', recorded by ' + p.by : ''), 'Invoice is now unpaid: ' + money(calcBalance(inv)) + ' owed'] });
@@ -1601,6 +1604,8 @@ export function clientView(db, user) {
     brief: ['owner', 'member', 'admin'].includes(user.role) ? (db.brief || null) : null,
     website: ['owner', 'member', 'admin'].includes(user.role) ? (db.website || null) : null,
     reviewAsks: ['owner', 'member', 'admin'].includes(user.role) ? (db.reviewAsks || []).slice(-20) : [],
-    statementLog: ['owner', 'member', 'admin'].includes(user.role) ? (db.statementLog || []).slice(-80) : []
+    statementLog: ['owner', 'member', 'admin'].includes(user.role) ? (db.statementLog || []).slice(-80) : [],
+    receiptLog: ['owner', 'member', 'admin'].includes(user.role) ? (db.receiptLog || []).slice(-80) : [],
+    mailEvents: ['owner', 'member', 'admin'].includes(user.role) ? (db.mailEvents || []).slice(-40) : []
   };
 }

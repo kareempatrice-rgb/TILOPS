@@ -96,7 +96,7 @@ export function pickReviewAsks(db, today) {
   const out = [], seen = {};
   Calc.liveInvoices(db).forEach(inv => {
     const c = db.clients.find(x => x.id === inv.clientId);
-    if (!c || seen[c.id] || asked[c.id] || c.noCustomerEmails || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '').trim())) return;
+    if (!c || seen[c.id] || asked[c.id] || c.noCustomerEmails || c.emailBounce || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(c.email || '').trim())) return;
     const job = (inv.lines || []).filter(l => l.date >= earliest && l.date <= latest).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
     if (!job) return;
     seen[c.id] = true; out.push({ client: c, inv, job });
@@ -106,6 +106,12 @@ export function pickReviewAsks(db, today) {
 
 
 // ---------------- monthly statements ----------------
+/** People get their first name; companies (Bequia Builders, JCK Investments Ltd) keep the full name. */
+export function greetName(client) {
+  const nm = String((client && client.name) || '').trim();
+  if (!nm) return 'there';
+  return /\b(ltd|limited|inc|co|company|builders?|construction|contractors?|investments?|enterprises?|holdings|group|services|supplies|hardware|trading|ministry|government|hotel|resort|villa|estate|association|church|school)\b/i.test(nm) || nm.split(/\s+/).length > 3 ? nm : nm.split(/\s+/)[0];
+}
 const f2 = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const daysBetween = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 86400000);
 export const fullDate = d => d ? longDate(d) + ' ' + d.slice(0, 4) : '';
@@ -130,16 +136,14 @@ export function statementData(db, client, today) {
 
 /** Customers who get a statement: an open balance, a valid email address, and automatic emails not turned off for them. */
 export function pickStatements(db, today) {
-  return (db.clients || []).filter(c => !c.merged && !c.noCustomerEmails && validEmail(c.email))
+  return (db.clients || []).filter(c => !c.merged && !c.noCustomerEmails && !c.emailBounce && validEmail(c.email))
     .map(c => ({ client: c, data: statementData(db, c, today) })).filter(x => x.data.balance > 0.009)
     .sort((a, b) => b.data.balance - a.data.balance);
 }
 
 /** The branded statement email. `accountUrl` is the customer's private account page. */
 export function statementEmail(db, client, data, accountUrl) {
-  const s = db.settings, t = data.today, nm = String(client.name || '').trim();
-  // People get their first name; companies (Bequia Builders, JCK Investments Ltd) keep the full name.
-  const first = !nm ? 'there' : /\b(ltd|limited|inc|co|company|builders?|construction|contractors?|investments?|enterprises?|holdings|group|services|supplies|hardware|trading|ministry|government|hotel|resort|villa|estate|association|church|school)\b/i.test(nm) || nm.split(/\s+/).length > 3 ? nm : nm.split(/\s+/)[0];
+  const s = db.settings, t = data.today, first = greetName(client);
   const red = '#c0392b', cell = 'padding:10px 8px;border-bottom:1px solid #e3e7ef;font:14px/1.4 Helvetica,Arial,sans-serif;color:' + INK;
   const summary = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px;border-collapse:separate"><tr>' +
     '<td width="50%" style="background:' + PAPER + ';border-left:4px solid ' + GOLD + ';padding:14px 16px"><div style="font:bold 11px Helvetica,Arial,sans-serif;letter-spacing:2px;color:' + MUTED + ';text-transform:uppercase">Balance owed</div>' +
@@ -176,4 +180,42 @@ export function statementEmail(db, client, data, accountUrl) {
     '\n\nHow to pay\nBank: ' + s.bankName + '\nAccount name: ' + s.accountName + '\nAccount number: ' + s.accountNumber + '\nPlease use the invoice number as your payment reference.\n\n' +
     (accountUrl ? 'View your account: ' + accountUrl + '\n\n' : '') + 'Already paid? Thank you, and please ignore this. If anything looks wrong, just reply to this email.\n\nThe Trans Island Logistics team\n' + (s.phone || '');
   return { subject: 'Your statement from Trans Island Logistics, ' + fullDate(t) + (data.overdue ? ' (EC$' + f2(data.overdue) + ' overdue)' : ''), html, text };
+}
+
+
+// ---------------- payment receipts ----------------
+/** The branded "payment received" email, sent automatically when an invoice is recorded as paid. */
+export function receiptEmail(db, client, inv, pay, accountUrl, today) {
+  const s = db.settings, first = greetName(client), ref = '#' + String(inv.no).padStart(3, '0');
+  const others = Calc.liveInvoices(db).filter(i => i.clientId === client.id && i.id !== inv.id && Calc.invBalance(i) > 0.009);
+  const owe = Math.round(others.reduce((a, i) => a + Calc.invBalance(i), 0) * 100) / 100;
+  const late = others.filter(i => i.dueDate && i.dueDate < (today || svgDay()));
+  const jobs = Array.from(new Set((inv.lines || []).map(l => l.route ? l.route.replace(/\s*→\s*/, ' to ') : (l.title || '')).filter(Boolean))).slice(0, 3).join('; ');
+  const row = (k, v, strong) => '<tr><td style="padding:9px 0;border-bottom:1px solid #e3e7ef;font:14px Helvetica,Arial,sans-serif;color:' + MUTED + '">' + k + '</td><td style="padding:9px 0;border-bottom:1px solid #e3e7ef;text-align:right;font:' + (strong ? 'bold 15px' : '14px') + ' Helvetica,Arial,sans-serif;color:' + INK + '">' + v + '</td></tr>';
+  const box = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 22px"><tr><td style="background:#eaf7ec;border-left:4px solid #3fae54;padding:16px 18px">' +
+    '<div style="font:bold 11px Helvetica,Arial,sans-serif;letter-spacing:2px;color:#2e7d32;text-transform:uppercase">Payment received</div>' +
+    '<div style="font:bold 30px Helvetica,Arial,sans-serif;color:' + NAVY + ';margin-top:4px">EC$' + f2(pay.amount) + '</div>' +
+    '<div style="font:14px Helvetica,Arial,sans-serif;color:#2e7d32;margin-top:2px">Invoice ' + esc(ref) + ' is paid in full</div></td></tr></table>' +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px;border-collapse:collapse">' +
+    row('Invoice', esc(ref), true) + (jobs ? row('For', esc(jobs)) : '') + row('Invoice date', esc(fullDate(inv.issueDate))) + row('Paid on', esc(fullDate(pay.date))) +
+    row('Payment method', esc(pay.method || 'Payment')) + (pay.note ? row('Reference', esc(pay.note)) : '') + row('Balance on this invoice', 'EC$0.00', true) + '</table>';
+  const acct = owe > 0.009
+    ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="background:' + PAPER + ';padding:14px 16px;border-radius:6px;font:14px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '">' +
+      'You have ' + (others.length === 1 ? 'one other invoice' : others.length + ' other invoices') + ' open, totalling <b>EC$' + f2(owe) + '</b>' + (!late.length ? '' : late.length === others.length ? (others.length === 1 ? ', which is past the due date' : ', all past the due date') : ', of which ' + (late.length === 1 ? 'one is' : late.length + ' are') + ' past the due date') + '. Your account page shows the details.</td></tr></table>'
+    : '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 22px"><tr><td style="background:' + PAPER + ';padding:14px 16px;border-radius:6px;font:14px/1.6 Helvetica,Arial,sans-serif;color:' + INK + '"><b>Your account is fully up to date.</b> Nothing is owed.</td></tr></table>';
+  const intro = 'Thank you for your payment of EC$' + f2(pay.amount) + ' for invoice ' + esc(ref) + ', received on ' + esc(fullDate(pay.date)) + '. It has been recorded against your account and a receipt is attached for your records.';
+  const html = brandedEmail({
+    business: s,
+    preheader: 'We have received EC$' + f2(pay.amount) + ' for invoice ' + ref + '. Thank you.',
+    kicker: 'Receipt · Invoice ' + ref,
+    title: 'Thank you, ' + first,
+    paragraphs: [intro],
+    extra: box + acct,
+    button: accountUrl ? { text: 'View your account', url: accountUrl } : null,
+    secondary: 'We appreciate your business and look forward to the next job. If anything here looks wrong, just reply to this email.',
+    signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>'
+  });
+  const text = 'Thank you, ' + first + '\n\n' + intro + '\n\nInvoice ' + ref + (jobs ? ' (' + jobs + ')' : '') + '\nAmount received: EC$' + f2(pay.amount) + '\nPaid on: ' + fullDate(pay.date) + '\nMethod: ' + (pay.method || '') +
+    '\nBalance on this invoice: EC$0.00\n\n' + (owe > 0.009 ? 'Other open invoices: EC$' + f2(owe) + '\n\n' : 'Your account is fully up to date.\n\n') + (accountUrl ? 'View your account: ' + accountUrl + '\n\n' : '') + 'The Trans Island Logistics team\n' + (s.phone || '');
+  return { subject: 'Payment received for invoice ' + ref + ', thank you', html, text };
 }

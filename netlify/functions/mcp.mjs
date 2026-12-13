@@ -55,6 +55,7 @@ async function handle(msg, who) {
       // The connection must still be switched on; each use is noted on it
       const check = (db, u) => { const k = (u.claudeKeys || []).find(x => x.id === who.keyId); if (!k) throw new AppError('This connection key has been switched off.'); k.lastUsed = new Date().toISOString(); };
       const out = await runTool(tool.name, args, who, { readDb, mutate, check: tool.write ? check : null });
+      if (tool.write) { try { const R = await import('../lib/receipts.mjs'); await R.flushReceipts({ readDb, mutate }); } catch (e) { console.error('receipts', e.message); } }
       return reply(id, { content: [{ type: 'text', text: JSON.stringify(out, null, 2) }] });
     } catch (e) {
       const m = e instanceof AppError ? e.message : 'The app could not complete that. ' + (e && e.message ? e.message : '');
