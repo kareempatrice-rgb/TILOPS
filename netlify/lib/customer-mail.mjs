@@ -42,13 +42,26 @@ export function brandedEmail({ preheader, kicker, title, paragraphs, button, sec
     '</table></td></tr></table></body></html>';
 }
 
+/** Google's review links hide the business's Place ID behind redirects; follow them once to find it. */
+export async function placeIdFor(url) {
+  let u = String(url || '');
+  for (let i = 0; i < 4 && u; i++) {
+    const m = u.match(/[?&]placeid=([A-Za-z0-9_-]{10,80})/i); if (m) return m[1];
+    try { const r = await fetch(u, { redirect: 'manual' }); u = r.headers.get('location') || ''; } catch (e) { return ''; }
+  }
+  return '';
+}
+/** Opens the business in the Google Maps app when it is installed (Google's own Maps links do that), otherwise Google Maps in the browser. */
+export function mapsReviewUrl(placeId) {
+  return 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Trans Island Logistics SVG') + '&query_place_id=' + encodeURIComponent(placeId);
+}
 export function reviewSettings(s) {
   const r = (s && s.reviews) || {};
   return { on: !!r.on, url: r.url || '', delay: Number.isFinite(+r.delay) ? Math.max(0, Math.min(7, +r.delay)) : 1 };
 }
 
 /** The review request for one customer and one job. */
-export function reviewEmail(db, client, job) {
+export function reviewEmail(db, client, job, placeId) {
   const s = db.settings, r = reviewSettings(s), first = String(client.name || '').split(' ')[0] || 'there';
   const where = job && job.route ? ' (' + job.route.replace(/\s*→\s*/, ' to ') + ')' : '';
   const what = job && job.load && job.load !== 'Other' && !/,/.test(job.load) ? job.load.toLowerCase() : 'delivery';
@@ -62,12 +75,12 @@ export function reviewEmail(db, client, job) {
       'Thank you for trusting us with your ' + esc(what) + esc(where) + esc(when) + '. We hope everything arrived safely and on time.',
       'We are a locally owned business, and reviews from customers like you are how people across St. Vincent and the Grenadines find us. If you have a minute, we would be grateful if you shared your experience on Google.'
     ],
-    button: { text: 'Leave a Google review', url: r.url || SITE },
-    secondary: 'Something not right? Reply to this email and we will put it right. Need another trip? <a href="' + SITE + '/book?from=email" style="color:' + NAVY + ';font-weight:bold">Book online in two minutes</a>.',
+    button: { text: 'Leave a Google review', url: placeId ? mapsReviewUrl(placeId) : (r.url || SITE) },
+    secondary: (placeId && r.url ? 'The button opens us in Google Maps, where you tap <b>Write a review</b>. No Google Maps app? <a href="' + esc(r.url) + '" style="color:' + NAVY + ';font-weight:bold">Write your review here instead</a>.<br><br>' : '') + 'Something not right? Reply to this email and we will put it right. Need another trip? <a href="' + SITE + '/book?from=email" style="color:' + NAVY + ';font-weight:bold">Book online in two minutes</a>.',
     signoff: 'With thanks,<br><b>The Trans Island Logistics team</b>'
   });
   const text = 'How did we do, ' + first + '?\n\nThank you for trusting us with your ' + what + where + when + '. We hope everything arrived safely and on time.\n\n' +
-    'We are a local business, and reviews are how people across St. Vincent and the Grenadines find us. If you have a minute, please share your experience on Google:\n' + (r.url || SITE) + '\n\n' +
+    'We are a local business, and reviews are how people across St. Vincent and the Grenadines find us. If you have a minute, please share your experience on Google:\n' + (placeId ? mapsReviewUrl(placeId) + '\n(or ' + r.url + ')' : (r.url || SITE)) + '\n\n' +
     'Something not right? Just reply to this email. Need another trip? ' + SITE + '/book?from=email\n\nWith thanks,\nThe Trans Island Logistics team\n' + (s.phone || '');
   return { subject: 'Thank you for choosing Trans Island Logistics', html, text };
 }

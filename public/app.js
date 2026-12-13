@@ -4865,14 +4865,11 @@ function webEmailsHtml() {
     '<label class="f"><span>When to send</span><select id="rvDelay">' + [[0, 'The evening of the job'], [1, 'The day after the job'], [2, 'Two days after the job'], [3, 'Three days after the job']].map(function (o) { return '<option value="' + o[0] + '"' + ((r.delay == null ? 1 : r.delay) == o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>' +
     '<label class="check"><input type="checkbox" id="rvOn"' + (r.on ? ' checked' : '') + '> Send review requests automatically</label>' +
     '<div class="btn-row"><button class="btn quiet" id="rvTest">Send me a sample</button><button class="btn gold" id="rvSave">Save</button></div></div>' +
-    '<div class="card"><h2>Online payment link</h2><p class="small muted" style="margin-top:0">If you set up a way to take card payments, paste its payment link here and a <b>Pay online</b> button appears on each customer\'s account page. Leave it blank to show bank details only.</p>' +
-    '<label class="f"><span>Payment link (optional)</span><input id="payLink" inputmode="url" placeholder="https://…" value="' + v(s.payLink) + '"></label><button class="btn quiet block" id="paySave">Save payment link</button></div>' +
     '<div class="card"><h2>Sent recently</h2>' + (asks.length ? '<ul class="list">' + asks.map(function (a) { return '<li><span>' + esc(a.name || 'Customer') + '</span><span class="small muted">' + esc(longDate(a.at)) + '</span></li>'; }).join('') + '</ul>' : '<p class="small muted" style="margin:0">None yet.</p>') + '</div>';
 }
 function webEmailsWire() {
   $('rvSave').onclick = function () { api('saveCustomerMail', { reviews: { url: $('rvUrl').value.trim(), delay: +$('rvDelay').value, on: $('rvOn').checked } }, 'Saving…').then(function () { toast($('rvOn').checked ? 'Review requests are on.' : 'Saved. Review requests are off.'); render(); }).catch(function () {}); };
   $('rvTest').onclick = function () { api('sendSampleReview', {}, 'Sending…').then(function (r) { toast('Sample sent to ' + r.result.to); }).catch(function () {}); };
-  $('paySave').onclick = function () { api('saveCustomerMail', { payLink: $('payLink').value.trim() }, 'Saving…').then(function () { toast('Saved.'); render(); }).catch(function () {}); };
 }
 function webEditor(list, it) {
   it = it || {}; var photo = { id: it.photoId || '', data: '' };

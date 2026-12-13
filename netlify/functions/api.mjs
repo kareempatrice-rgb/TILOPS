@@ -248,9 +248,9 @@ export default async (req) => {
     if (action === 'sendSampleReview') {
       if (!['owner', 'member', 'admin'].includes(user.role)) throw new AppError('Your access does not include that.', 403);
       const { db } = await readDb();
-      const { reviewEmail } = await import('../lib/customer-mail.mjs');
+      const { reviewEmail, placeIdFor, reviewSettings } = await import('../lib/customer-mail.mjs');
       const job = { date: new Date(Date.now() - 4 * 3600000 - 86400000).toISOString().slice(0, 10), route: 'SVG → Union Island', load: 'Blocks' };
-      const m = reviewEmail(db, { name: user.name || 'Kareem' }, job);
+      const m = reviewEmail(db, { name: user.name || 'Kareem' }, job, await placeIdFor(reviewSettings(db.settings).url));
       await sendMail({ to: mailFrom(), fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: '[Sample] ' + m.subject, html: m.html, text: m.text });
       return json({ ok: true, result: { to: mailFrom() } });
     }

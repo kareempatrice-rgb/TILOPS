@@ -4,7 +4,7 @@
 import { getStore } from '@netlify/blobs';
 import { normalise } from '../lib/core.mjs';
 import { mailConfigured, sendMail } from '../lib/mail.mjs';
-import { pickReviewAsks, reviewEmail } from '../lib/customer-mail.mjs';
+import { pickReviewAsks, reviewEmail, placeIdFor, reviewSettings } from '../lib/customer-mail.mjs';
 
 const store = () => getStore({ name: 'til-data', consistency: 'strong' });
 
@@ -16,9 +16,10 @@ export default async () => {
   const today = new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
   const asks = pickReviewAsks(db, today).slice(0, 20);
   const sent = [];
+  const placeId = asks.length ? await placeIdFor(reviewSettings(db.settings).url) : '';
   for (const a of asks) {
     try {
-      const m = reviewEmail(db, a.client, a.job);
+      const m = reviewEmail(db, a.client, a.job, placeId);
       await sendMail({ to: String(a.client.email).trim(), fromName: 'Trans Island Logistics', replyTo: db.settings.email || undefined, subject: m.subject, html: m.html, text: m.text });
       sent.push({ clientId: a.client.id, name: a.client.name, invoiceId: a.inv.id, date: a.job.date, at: today });
     } catch (e) { console.error('review email', a.client.name, e.message); }

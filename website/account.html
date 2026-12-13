@@ -58,7 +58,6 @@
     <div class="stats" id="stats"></div>
     <div class="card" id="payCard">
       <h2>How to pay</h2>
-      <a class="btn hidden" id="payOnline" href="#" target="_blank" rel="noopener" style="margin-bottom:14px">PAY ONLINE →</a>
       <dl class="kv" id="bank"></dl>
       <p class="muted" style="margin-top:12px">Please use your invoice number as the payment reference. Paid already? <a id="paidWa" href="#">Let us know on WhatsApp</a>.</p>
     </div>
@@ -112,7 +111,6 @@
       (t.overdue > 0.009 ? '<div class="stat"><span>Overdue</span><b class="late">' + ec(t.overdue) + '</b></div>' : '') +
       '<div class="stat"><span>Paid so far</span><b>' + ec(t.paid) + '</b></div><div class="stat"><span>Total invoiced</span><b>' + ec(t.invoiced) + '</b></div>';
     $('bank').innerHTML = '<dt>Bank</dt><dd>' + esc(b.bankName) + '</dd><dt>Account name</dt><dd>' + esc(b.accountName) + '</dd><dt>Account number</dt><dd>' + esc(b.accountNumber) + '</dd>';
-    if (b.payLink && /^https:\/\//.test(b.payLink)) { $('payOnline').href = b.payLink; $('payOnline').classList.remove('hidden'); }
     if (!(t.balance > 0.009)) $('payCard').classList.add('hidden');
     var wa = String(b.whatsapp || '').replace(/[^0-9]/g, '');
     $('paidWa').href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent('Hello, this is ' + a.name + '. I have made a payment for invoice ');
