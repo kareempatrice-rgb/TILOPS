@@ -266,7 +266,9 @@ export default async (req) => {
       if (S.statementData(db, pick).balance <= 0.009) throw new AppError(pick.name + ' has nothing outstanding, so there is no statement to send.');
       if (!sample && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(pick.email || '').trim())) throw new AppError('Add an email address for ' + pick.name + ' first.');
       if (!pick.portalKey) ({ db } = await mutate(d => { const c = d.clients.find(x => x.id === pick.id); if (c) S.ensurePortalKey(c); }));
-      const c = db.clients.find(x => x.id === pick.id), to = sample ? (db.settings.email || mailFrom()) : '';
+      const want = String(body.to || '').trim();
+      if (sample && want && !/^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(want)) throw new AppError('That email address does not look right.');
+      const c = db.clients.find(x => x.id === pick.id), to = sample ? (want || db.settings.email || mailFrom()) : '';
       const r = await S.sendStatement(db, c, { to, sample, logo: await logoDataUrl() });
       if (!sample) ({ db } = await mutate(d => S.recordStatements(d, [r], user.name)));
       return json({ ok: true, result: { to: to || c.email, name: c.name }, data: clientView(db, db.users.find(u => u.id === user.id)) });
